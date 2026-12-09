@@ -1,0 +1,486 @@
+class_name GameSim
+extends RefCounted
+## Toda a regra do jogo, sem desenho, som ou nós da cena.
+## Avança em passo fixo de 1/60 s e só usa o RNG com a seed da partida,
+## então a mesma seed com os mesmos toques gera sempre a mesma partida
+## (base para replay, antitrapaça e online no futuro).
+
+const DT := 1.0 / 60.0
+
+var rules: Dictionary
+var hordes_data: Dictionary
+var arena: Dictionary
+var grid: Array = []
+var width := 16
+var height := 12
+var rng := RandomNumberGenerator.new()
+
+var tick := 0
+var horde := 0
+var lives := 3
+var coins := 0
+var combo := 0
+var combo_timer := 0.0
+var bumbo_uses := 3
+var shake := 0.0
+var game_over := false
+var intermission := 0.0
+var spawn_queue: Array = []
+var spawn_timer := 0.0
+var spawn_interval := 4.0
+var horde_speed := 1.0
+var pests: Array = []
+var bumps: Array = []
+var events: Array = []
+var player: Dictionary = {}
+var next_id := 1
+
+
+func _init(p_rules: Dictionary, p_hordes: Dictionary, p_arena: Dictionary, seed_value: int) -> void:
+	rules = p_rules
+	hordes_data = p_hordes
+	arena = p_arena
+	grid = arena.tiles
+	height = grid.size()
+	width = String(grid[0]).length()
+	rng.seed = seed_value
+	lives = int(rules.start_lives)
+	bumbo_uses = int(rules.bumbo_uses)
+	intermission = float(rules.first_horde_delay)
+	_reset_player(arena.player_start)
+
+
+# ---------------------------------------------------------------- passo
+
+## input: {"left": bool, "right": bool, "jump": bool (segurado), "jump_pressed": bool}
+func step(input: Dictionary) -> void:
+	events.clear()
+	if game_over:
+		return
+	tick += 1
+	shake = maxf(0.0, shake - DT)
+	combo_timer -= DT
+	if combo_timer <= 0.0:
+		combo = 0
+	for b in bumps:
+		b.t -= DT
+	bumps = bumps.filter(func(b): return b.t > 0.0)
+
+	_update_player(input)
+	_update_pests()
+	_check_contacts()
+	_update_horde()
+
+
+func elapsed_seconds() -> float:
+	return tick * DT
+
+
+func time_text() -> String:
+	return format_time(elapsed_seconds())
+
+
+static func format_time(t: float) -> String:
+	var total := int(t)
+	return "%02d:%02d.%d" % [total / 60, total % 60, int(t * 10.0) % 10]
+
+
+# ---------------------------------------------------------------- grade
+
+func cell(c: int, r: int) -> String:
+	if r < 0 or r >= height:
+		return "."
+	return String(grid[r])[posmod(c, width)]
+
+
+func is_solid(c: int, r: int) -> bool:
+	var ch := cell(c, r)
+	if ch == "#":
+		return true
+	if ch == "B":
+		return bumbo_uses > 0
+	return false
+
+
+func bump_offset(c: int, r: int) -> float:
+	for b in bumps:
+		if b.r == r and b.c == posmod(c, width):
+			return sin(PI * (1.0 - b.t / 0.2)) * 0.3
+	return 0.0
+
+
+func wrap_dx(a: float, b: float) -> float:
+	return fposmod(a - b + width * 0.5, width) - width * 0.5
+
+
+# ---------------------------------------------------------------- corpos
+
+## Move um corpo (dicionário com x, y, w, h, vx, vy, on_ground).
+## As plataformas só colidem por cima (pés) e por baixo (cabeça).
+## Devolve a célula batida com a cabeça, ou (-1, -1).
+func _move_body(b: Dictionary, solid_sides: bool) -> Vector2i:
+	var hit := Vector2i(-1, -1)
+	b.on_ground = false
+
+	b.x += b.vx * DT
+	if solid_sides:
+		var r0 := int(floor(b.y + 0.05))
+		var r1 := int(floor(b.y + b.h - 0.05))
+		if b.vx > 0.0:
+			var c := int(floor(b.x + b.w))
+			for r in range(r0, r1 + 1):
+				if is_solid(c, r):
+					b.x = c - b.w
+					b.vx = 0.0
+					break
+		elif b.vx < 0.0:
+			var c := int(floor(b.x))
+			for r in range(r0, r1 + 1):
+				if is_solid(c, r):
+					b.x = c + 1.0
+					b.vx = 0.0
+					break
+	b.x = fposmod(b.x, width)
+
+	var prev_top: float = b.y
+	var prev_bottom: float = b.y + b.h
+	b.y += b.vy * DT
+	var c0 := int(floor(b.x + 0.05))
+	var c1 := int(floor(b.x + b.w - 0.05))
+	if b.vy >= 0.0:
+		var r := int(floor(b.y + b.h))
+		if prev_bottom <= r + 0.01:
+			for c in range(c0, c1 + 1):
+				if is_solid(c, r):
+					b.y = r - b.h
+					b.vy = 0.0
+					b.on_ground = true
+					break
+	else:
+		var r := int(floor(b.y))
+		if prev_top >= r + 1 - 0.01:
+			var cx: float = b.x + b.w * 0.5
+			var best := -999
+			for c in range(c0, c1 + 1):
+				if is_solid(c, r):
+					if best == -999 or absf(c + 0.5 - cx) < absf(best + 0.5 - cx):
+						best = c
+			if best != -999:
+				b.y = r + 1.0
+				b.vy = 0.0
+				hit = Vector2i(posmod(best, width), r)
+	return hit
+
+
+# ---------------------------------------------------------------- jogador
+
+func _reset_player(pos: Array) -> void:
+	var p: Dictionary = rules.player
+	player = {
+		"x": float(pos[0]), "y": float(pos[1]),
+		"w": float(p.width), "h": float(p.height),
+		"vx": 0.0, "vy": 0.0, "on_ground": false,
+		"facing": 1, "alive": true, "respawn": 0.0,
+		"invulnerable": 0.0, "coyote": 0.0, "buffer": 0.0,
+		"moving": false,
+	}
+
+
+func _update_player(input: Dictionary) -> void:
+	var pr: Dictionary = rules.player
+	if not player.alive:
+		player.respawn -= DT
+		if player.respawn <= 0.0 and not game_over:
+			_reset_player(arena.respawn)
+			player.invulnerable = float(rules.invulnerable_time)
+			events.append({"type": "respawn"})
+		return
+
+	player.invulnerable = maxf(0.0, player.invulnerable - DT)
+	var dir := int(input.get("right", false)) - int(input.get("left", false))
+	if dir != 0:
+		player.facing = dir
+	player.moving = dir != 0
+	var target := dir * float(pr.speed)
+	player.vx = move_toward(player.vx, target, float(pr.accel) * DT)
+
+	if player.on_ground:
+		player.coyote = float(pr.coyote_time)
+	else:
+		player.coyote -= DT
+	if input.get("jump_pressed", false):
+		player.buffer = float(pr.jump_buffer)
+	else:
+		player.buffer -= DT
+
+	var g := float(rules.gravity)
+	if player.buffer > 0.0 and player.coyote > 0.0:
+		player.vy = -sqrt(2.0 * g * float(pr.jump_height))
+		player.buffer = 0.0
+		player.coyote = 0.0
+		events.append({"type": "jump"})
+
+	if player.vy < 0.0 and not input.get("jump", false):
+		g *= float(pr.short_jump_gravity_mult)
+	player.vy = minf(player.vy + g * DT, float(rules.max_fall_speed))
+
+	var hit := _move_body(player, true)
+	if hit.x >= 0:
+		_bump(hit.x, hit.y)
+
+
+func _bump(c: int, r: int) -> void:
+	bumps.append({"c": c, "r": r, "t": 0.2})
+	if cell(c, r) == "B":
+		bumbo_uses -= 1
+		shake = float(rules.bumbo_shake_time)
+		events.append({"type": "bumbo"})
+		for p in pests:
+			if p.state == "walk" and p.on_ground:
+				_hit_pest(p, true)
+		return
+	events.append({"type": "bump", "c": c, "r": r})
+	for p in pests:
+		if p.state != "walk" or not p.on_ground:
+			continue
+		if absf(p.y + p.h - r) > 0.1:
+			continue
+		if absf(wrap_dx(p.x + p.w * 0.5, c + 0.5)) < 1.0:
+			_hit_pest(p, false)
+
+
+func _kill_player() -> void:
+	player.alive = false
+	player.respawn = float(rules.respawn_delay)
+	lives -= 1
+	events.append({"type": "hurt"})
+	if lives <= 0:
+		lives = 0
+		game_over = true
+		events.append({"type": "game_over"})
+
+
+# ---------------------------------------------------------------- pragas
+
+func _spawn_pest(kind: String) -> void:
+	var k: Dictionary = rules.pests[kind]
+	var exits: Array = arena.exits
+	var ex: Dictionary = exits[rng.randi_range(0, exits.size() - 1)]
+	var w := float(k.width)
+	var h := float(k.height)
+	var x := float(ex.x)
+	if int(ex.dir) < 0:
+		x -= w
+	var p := {
+		"id": next_id, "kind": kind,
+		"x": fposmod(x, width), "y": float(ex.floor_y) - h, "w": w, "h": h,
+		"vx": 0.0, "vy": 0.0, "on_ground": false,
+		"dir": int(ex.dir),
+		"speed": horde_speed * float(k.speed_mult),
+		"hits": int(k.hits),
+		"state": "walk", "timer": 0.0,
+		"hop_timer": float(k.get("hop_interval", 0.0)),
+		"angry": false, "last": false, "pipe_dir": 0,
+	}
+	next_id += 1
+	pests.append(p)
+	events.append({"type": "spawn", "kind": kind})
+
+
+func _hit_pest(p: Dictionary, from_bumbo: bool) -> void:
+	p.hits -= 1
+	if p.hits > 0 and not from_bumbo:
+		p.angry = true
+		p.speed *= float(rules.pests[p.kind].get("angry_speed_mult", 1.0))
+		p.vy = -5.0
+		events.append({"type": "angry"})
+		return
+	p.state = "flipped"
+	p.timer = float(rules.flip_time)
+	p.vy = -7.0
+	p.vx = 0.0
+	events.append({"type": "flip"})
+
+
+func _update_pests() -> void:
+	var g := float(rules.gravity)
+	var floor_y := float(arena.pipe_floor_y)
+	for p in pests:
+		match p.state:
+			"walk":
+				p.vx = p.dir * p.speed
+				var k: Dictionary = rules.pests[p.kind]
+				if k.has("hop_speed") and p.on_ground:
+					p.hop_timer -= DT
+					if p.hop_timer <= 0.0:
+						p.vy = -float(k.hop_speed)
+						p.hop_timer = float(k.hop_interval)
+				# Entrar no ralo/bueiro dos cantos do chão.
+				var entering := false
+				if p.on_ground and absf(p.y + p.h - floor_y) < 0.05:
+					var nx: float = p.x + p.vx * DT
+					entering = (p.dir < 0 and nx < 0.0) or (p.dir > 0 and nx + p.w > width)
+				if entering:
+					p.state = "pipe"
+					p.timer = float(rules.pipe_time)
+					p.pipe_dir = p.dir
+				else:
+					p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
+					_move_body(p, false)
+			"flipped":
+				p.vx = 0.0
+				p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
+				_move_body(p, false)
+				p.timer -= DT
+				if p.timer <= 0.0:
+					p.state = "walk"
+					p.hits = int(rules.pests[p.kind].hits)
+					p.speed *= float(rules.recover_speed_mult)
+					p.vy = -5.0
+					events.append({"type": "recover"})
+			"pipe":
+				p.timer -= DT
+				if p.timer <= 0.0:
+					# Reaparece na saída de cima do mesmo lado, andando para dentro.
+					var exits: Array = arena.exits
+					var ex: Dictionary = exits[0]
+					for e in exits:
+						if int(e.dir) == -int(p.pipe_dir):
+							ex = e
+					p.dir = int(ex.dir)
+					p.x = fposmod(float(ex.x) - (p.w if p.dir < 0 else 0.0), width)
+					p.y = float(ex.floor_y) - p.h
+					p.vy = 0.0
+					p.state = "walk"
+			"kicked":
+				p.vy = minf(p.vy + g * DT, 30.0)
+				p.x = fposmod(p.x + p.vx * DT, width)
+				p.y += p.vy * DT
+
+	# Duas pragas de pé que se encontram no mesmo piso viram para trás.
+	for i in range(pests.size()):
+		var a: Dictionary = pests[i]
+		if a.state != "walk" or not a.on_ground:
+			continue
+		for j in range(i + 1, pests.size()):
+			var b: Dictionary = pests[j]
+			if b.state != "walk" or not b.on_ground or absf(a.y + a.h - b.y - b.h) > 0.1:
+				continue
+			var dx := wrap_dx(b.x + b.w * 0.5, a.x + a.w * 0.5)
+			if absf(dx) < (a.w + b.w) * 0.5 and a.dir != b.dir and signf(dx) == a.dir:
+				a.dir = -a.dir
+				b.dir = -b.dir
+
+	pests = pests.filter(func(p): return not (p.state == "kicked" and p.y > height + 1.0))
+
+
+func _check_contacts() -> void:
+	if not player.alive:
+		return
+	var s := float(rules.hitbox_scale)
+	var pcx: float = player.x + player.w * 0.5
+	var pcy: float = player.y + player.h * 0.5
+	for p in pests:
+		if p.state != "walk" and p.state != "flipped":
+			continue
+		var dx := wrap_dx(p.x + p.w * 0.5, pcx)
+		var dy: float = (p.y + p.h * 0.5) - pcy
+		if absf(dx) >= (p.w + player.w) * 0.5 * s or absf(dy) >= (p.h + player.h) * 0.5 * s:
+			continue
+		if p.state == "flipped":
+			_kick(p, dx)
+		elif player.invulnerable <= 0.0:
+			_kill_player()
+			return
+
+
+func _kick(p: Dictionary, dx: float) -> void:
+	p.state = "kicked"
+	p.vx = (1.0 if dx >= 0.0 else -1.0) * float(rules.kick_speed)
+	p.vy = -10.0
+	if combo_timer > 0.0:
+		combo += 1
+	else:
+		combo = 1
+	combo_timer = float(rules.combo_window)
+	coins += combo
+	events.append({"type": "kick", "combo": combo})
+
+
+# ---------------------------------------------------------------- hordas
+
+func _tier_for(n: int) -> Dictionary:
+	var tiers: Array = hordes_data.tiers
+	for t in tiers:
+		if n >= int(t.from) and (t.to == null or n <= int(t.to)):
+			return t
+	return tiers[tiers.size() - 1]
+
+
+func horde_plan(n: int) -> Dictionary:
+	var t := _tier_for(n)
+	var span := 10.0 if t.to == null else maxf(1.0, float(t.to) - float(t.from))
+	var f := clampf((n - float(t.from)) / span, 0.0, 1.0)
+	return {
+		"count": int(round(lerpf(float(t.count[0]), float(t.count[1]), f))),
+		"speed": lerpf(float(t.speed[0]), float(t.speed[1]), f),
+		"interval": float(t.interval),
+		"mix": t.mix,
+	}
+
+
+func _pick_kind(mix: Dictionary) -> String:
+	var total := 0.0
+	for k in mix:
+		total += float(mix[k])
+	var roll := rng.randf() * total
+	for k in mix:
+		roll -= float(mix[k])
+		if roll <= 0.0:
+			return k
+	return mix.keys()[0]
+
+
+func _start_horde(n: int) -> void:
+	horde = n
+	var plan := horde_plan(n)
+	horde_speed = plan.speed
+	spawn_interval = plan.interval
+	spawn_queue.clear()
+	for i in range(plan.count):
+		spawn_queue.append(_pick_kind(plan.mix))
+	spawn_timer = 0.3
+	var every := int(rules.bonus_every_hordes)
+	if n > 1 and (n - 1) % every == 0:
+		lives = mini(lives + 1, int(rules.max_lives))
+		bumbo_uses = int(rules.bumbo_uses)
+		events.append({"type": "bonus"})
+	events.append({"type": "horde_start", "horde": n})
+
+
+func _update_horde() -> void:
+	if intermission > 0.0:
+		intermission -= DT
+		if intermission <= 0.0:
+			_start_horde(horde + 1)
+		return
+	if horde == 0:
+		return
+	if not spawn_queue.is_empty():
+		spawn_timer -= DT
+		if spawn_timer <= 0.0:
+			_spawn_pest(spawn_queue.pop_front())
+			spawn_timer = spawn_interval
+		return
+	var active := pests.filter(func(p): return p.state != "kicked")
+	if active.size() == 1 and not active[0].last:
+		active[0].last = true
+		active[0].speed *= float(rules.last_pest_speed_mult)
+	if pests.is_empty():
+		intermission = float(rules.intermission_time)
+		events.append({"type": "horde_clear", "horde": horde})
+
+
+## Número que aparece no aviso "Horda N!" entre hordas.
+func upcoming_horde() -> int:
+	return horde + 1 if intermission > 0.0 else horde
