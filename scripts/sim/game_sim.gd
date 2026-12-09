@@ -44,6 +44,10 @@ var poison_count := 0
 var fx: Array = []
 ## Já usou o anúncio que dá uma vida nesta partida.
 var continued := false
+## Cortina de troca de arena: conta para baixo; no meio dela a arena muda.
+var transition := 0.0
+var transition_total := 1.0
+var pending_arena := -1
 
 
 ## p_arenas: lista de arenas na ordem em que se alternam durante a partida.
@@ -66,6 +70,8 @@ func _set_arena(i: int) -> void:
 	height = grid.size()
 	width = String(grid[0]).length()
 	bumps.clear()
+	poisons.clear()
+	fx.clear()
 	_reset_player(arena.player_start)
 
 
@@ -94,6 +100,10 @@ func step(input: Dictionary) -> void:
 		f.t += DT
 	fx = fx.filter(func(f): return f.t < f.life)
 
+	if transition > 0.0:
+		_update_transition()
+		_update_horde()
+		return
 	_update_player(input)
 	_update_pests()
 	_update_poisons()
@@ -151,6 +161,7 @@ func _move_body(b: Dictionary, solid_sides: bool) -> Vector2i:
 	var hit := Vector2i(-1, -1)
 	b.on_ground = false
 
+	var old_cx := fposmod(float(b.x) + float(b.w) * 0.5, width)
 	b.x += b.vx * DT
 	if solid_sides:
 		var r0 := int(floor(b.y + 0.05))
@@ -169,6 +180,11 @@ func _move_body(b: Dictionary, solid_sides: bool) -> Vector2i:
 					b.x = c + 1.0
 					b.vx = 0.0
 					break
+	if absf(fposmod(float(b.x) + float(b.w) * 0.5, width) - old_cx) > width * 0.5:
+		# Atravessou a borda: some numa toca de um lado e sai na do outro.
+		var cy: float = b.y + b.h * 0.5
+		_add_fx("warp", 0.0, cy, "", 0.45)
+		_add_fx("warp", float(width), cy, "", 0.45)
 	b.x = fposmod(b.x, width)
 
 	var prev_top: float = b.y
@@ -554,9 +570,38 @@ func _update_horde() -> void:
 		events.append({"type": "horde_clear", "horde": horde})
 		var next_arena := arena_for_horde(horde + 1)
 		if next_arena != arena_index:
-			_set_arena(next_arena)
-			player.invulnerable = float(rules.invulnerable_time)
-			events.append({"type": "arena", "name": arena.name})
+			# Fecha a cortina, troca a arena no escuro e abre de novo.
+			pending_arena = next_arena
+			transition_total = float(rules.get("arena_transition_time", 1.4))
+			transition = transition_total
+			events.append({"type": "curtain"})
+
+
+func _update_transition() -> void:
+	var half := transition_total * 0.5
+	var before := transition
+	transition = maxf(0.0, transition - DT)
+	if before > half and transition <= half and pending_arena >= 0:
+		_set_arena(pending_arena)
+		pending_arena = -1
+		player.invulnerable = float(rules.invulnerable_time)
+		events.append({"type": "arena", "name": arena.name})
+
+
+## 0 = aberta, 1 = fechada.
+func curtain_amount() -> float:
+	if transition <= 0.0:
+		return 0.0
+	var k := 1.0 - transition / transition_total
+	var a := k * 2.0 if k < 0.5 else (1.0 - k) * 2.0
+	return clampf(a * 1.35, 0.0, 1.0)
+
+
+## Nome da arena que a cortina anuncia.
+func curtain_name() -> String:
+	if pending_arena >= 0:
+		return String(arenas[pending_arena].name)
+	return String(arena.name)
 
 
 # ---------------------------------------------------------------- veneno

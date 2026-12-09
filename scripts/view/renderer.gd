@@ -170,6 +170,8 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	elif not pl.alive and pl.dying:
 		_draw_player(sim, origin, ts)
 	_draw_fx(sim, origin, ts)
+	_draw_edge_shade(sim, origin, ts)
+	_draw_curtain(sim, origin, ts)
 
 	# Painéis laterais cobrem o que passa da borda (o lado de lá é desenhado também).
 	var panel := c("panel")
@@ -177,6 +179,10 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	ci.draw_rect(Rect2(origin.x + aw, 0, vp.x - origin.x - aw, vp.y), panel)
 	ci.draw_rect(Rect2(0, origin.y + ah, vp.x, vp.y - origin.y - ah), panel)
 	ci.draw_rect(Rect2(0, 0, vp.x, origin.y), panel)
+	# Moldura: deixa claro onde a arena acaba dos dois lados.
+	var frame := c("panel_light")
+	ci.draw_rect(Rect2(origin.x - 8, origin.y, 8, ah), frame)
+	ci.draw_rect(Rect2(origin.x + aw, origin.y, 8, ah), frame)
 	_draw_hud(sim, view)
 
 
@@ -199,7 +205,13 @@ func _draw_backdrop(sim: GameSim, origin: Vector2, ts: float) -> void:
 	var stripe := Color.html(bd.stripe)
 	var decor := String(bd.decor)
 	ci.draw_rect(Rect2(origin, Vector2(aw, ah)), wall)
-	if decor == "bricks":
+	if decor == "tiles":
+		# Azulejos quadrados com rejunte.
+		for r in range(0, 24):
+			for i in range(0, 32):
+				ci.draw_rect(Rect2(origin.x + i * ts * 0.5 + 2, origin.y + r * ts * 0.5 + 2, ts * 0.5 - 4, ts * 0.5 - 4),
+					stripe if (r + i) % 7 != 0 else stripe.darkened(0.06))
+	elif decor == "bricks":
 		for r in range(0, 18):
 			var y := origin.y + r * ts * 0.5
 			var off := (ts * 0.5) if r % 2 == 1 else 0.0
@@ -254,6 +266,23 @@ func _draw_backdrop(sim: GameSim, origin: Vector2, ts: float) -> void:
 				box(win, Color.html("#7f8fb3"), 4)
 				ci.draw_rect(Rect2(win.position + Vector2(win.size.x * 0.5 - 2, 0), Vector2(4, win.size.y)), soft)
 			ci.draw_rect(Rect2(origin.x, origin.y + 7.6 * ts, aw, ts * 0.18), soft)
+		"tiles":
+			# Espelho, toalha pendurada e um patinho.
+			var mir := Rect2(origin + Vector2(2.6, 5.6) * ts, Vector2(1.6, 1.2) * ts)
+			box(mir.grow(7), soft, 18)
+			box(mir, Color.html("#c8eefc"), 14)
+			ci.draw_line(mir.position + Vector2(ts * 0.3, ts * 0.85), mir.position + Vector2(ts * 0.75, ts * 0.25), Color(1, 1, 1, 0.8), 5)
+			var bar := origin + Vector2(11.4, 6.4) * ts
+			ci.draw_rect(Rect2(bar - Vector2(ts * 0.1, 3), Vector2(ts * 1.4, 6)), soft.darkened(0.15))
+			box(Rect2(bar + Vector2(ts * 0.05, 0), Vector2(ts * 1.0, ts * 1.3)), Color.html("#ffb3c4"), 8)
+			for k in range(3):
+				ci.draw_rect(Rect2(bar + Vector2(ts * 0.05, ts * (0.85 + 0.12 * k)), Vector2(ts * 1.0, 3)), Color.html("#ff8fa8"))
+			_local(origin + Vector2(1.0, 3.62) * ts, ts)
+			oval(Vector2.ZERO, Vector2(0.3, 0.2), Color.html("#ffd84a"))
+			dot(Vector2(0.2, -0.22), 0.15, Color.html("#ffd84a"))
+			poly(PackedVector2Array([Vector2(0.32, -0.25), Vector2(0.5, -0.2), Vector2(0.32, -0.13)]), Color.html("#ff9a3c"))
+			ci.draw_circle(Vector2(0.24, -0.26), 0.035, c("outline"))
+			_reset()
 
 
 func _draw_shadows(sim: GameSim, origin: Vector2, ts: float) -> void:
@@ -382,6 +411,7 @@ func _draw_openings(sim: GameSim, origin: Vector2, ts: float) -> void:
 	var outline := c("outline")
 	var dark := Color.html(theme.pipe.dark)
 	var metal := Color.html(theme.pipe.body)
+	_draw_edge_passages(sim, origin, ts)
 	for e in sim.arena.entries:
 		if String(e.kind) == "wall":
 			var left := String(e.side) == "left"
@@ -415,6 +445,94 @@ func _draw_openings(sim: GameSim, origin: Vector2, ts: float) -> void:
 		for k in range(4):
 			var x := r.position.x + r.size.x * (0.2 + 0.2 * k)
 			ci.draw_line(Vector2(x, r.position.y + 2), Vector2(x, r.end.y - 2), metal, 3)
+
+
+## Bordas da arena: batente escuro de cima a baixo e uma toca em cada piso que
+## encosta na borda, para ficar claro que quem passa ali entra num buraco e sai do outro lado.
+func _draw_edge_passages(sim: GameSim, origin: Vector2, ts: float) -> void:
+	var outline := c("outline")
+	var ah := sim.height * ts
+	for side in [0, 1]:
+		var left: bool = side == 0
+		var ex: float = origin.x + (0.0 if left else sim.width * ts)
+		var dir := 1.0 if left else -1.0
+		# Batente: faixa escura e uma linha clara de madeira.
+		var jamb := Rect2(ex if left else ex - ts * 0.16, origin.y, ts * 0.16, ah)
+		ci.draw_rect(jamb, Color(outline, 0.55))
+		ci.draw_rect(Rect2(ex + dir * ts * 0.16 - (0.0 if left else 3.0), origin.y, 3, ah), Color(1, 1, 1, 0.35))
+		var col := 0 if left else sim.width - 1
+		for r in range(1, sim.height):
+			if not sim.is_solid(col, r) or sim.is_solid(col, r - 1):
+				continue
+			# Toca em arco, meio dentro da parede.
+			var base := Vector2(ex, origin.y + r * ts)
+			var pts := PackedVector2Array()
+			var rim := PackedVector2Array()
+			for i in range(13):
+				var a := PI * 0.5 * i / 12.0
+				pts.append(base + Vector2(dir * sin(a) * ts * 0.62, -cos(a) * ts * 1.15) + Vector2(0, 0))
+				rim.append(base + Vector2(dir * sin(a) * ts * 0.74, -cos(a) * ts * 1.27))
+			var inner := pts.duplicate()
+			inner.reverse()
+			var ring := rim + inner
+			ci.draw_colored_polygon(ring, Color(outline, 0.35))
+			pts.append(base)
+			ci.draw_colored_polygon(pts, outline)
+			# Fundo da toca um pouco mais claro perto da boca.
+			var glow := PackedVector2Array()
+			for i in range(13):
+				var a := PI * 0.5 * i / 12.0
+				glow.append(base + Vector2(dir * sin(a) * ts * 0.62, -cos(a) * ts * 1.15) * 0.55)
+			glow.append(base)
+			ci.draw_colored_polygon(glow, Color(0, 0, 0, 0.45))
+
+
+## Sombra suave por cima de quem está entrando na toca da borda.
+func _draw_edge_shade(sim: GameSim, origin: Vector2, ts: float) -> void:
+	var ah := sim.height * ts
+	var w := ts * 0.7
+	var dark := Color(c("outline"), 0.75)
+	var clear := Color(c("outline"), 0.0)
+	for side in [0, 1]:
+		var ex: float = origin.x + (0.0 if side == 0 else sim.width * ts)
+		var ix: float = ex + (w if side == 0 else -w)
+		ci.draw_polygon(PackedVector2Array([Vector2(ex, origin.y), Vector2(ix, origin.y), Vector2(ix, origin.y + ah), Vector2(ex, origin.y + ah)]),
+			PackedColorArray([dark, clear, clear, dark]))
+
+
+## Cortina que fecha e abre na troca de arena, com o nome da próxima.
+func _draw_curtain(sim: GameSim, origin: Vector2, ts: float) -> void:
+	var a := sim.curtain_amount()
+	if a <= 0.0:
+		return
+	var aw := sim.width * ts
+	var ah := sim.height * ts
+	var half := aw * 0.5 * a
+	var cloth := Color.html("#c8324a")
+	var fold := cloth.darkened(0.25)
+	var light := cloth.lightened(0.15)
+	for side in [0, 1]:
+		var x0: float = origin.x if side == 0 else origin.x + aw - half
+		ci.draw_rect(Rect2(x0, origin.y, half, ah), cloth)
+		var n := int(half / (ts * 0.6)) + 1
+		for i in range(n):
+			var fx0 := x0 + i * ts * 0.6
+			if fx0 > x0 + half:
+				break
+			ci.draw_rect(Rect2(fx0, origin.y, minf(ts * 0.14, x0 + half - fx0), ah), fold)
+			if fx0 + ts * 0.3 < x0 + half:
+				ci.draw_rect(Rect2(fx0 + ts * 0.3, origin.y, minf(ts * 0.08, x0 + half - fx0 - ts * 0.3), ah), light)
+		var edge: float = x0 + half if side == 0 else x0
+		ci.draw_rect(Rect2(edge - 4, origin.y, 8, ah), c("outline"))
+	# Bandô no alto.
+	box(Rect2(origin.x - 6, origin.y - 4, aw + 12, ts * 0.55), Color.html("#ffcf4a"), 10, c("outline"), 4)
+	if a > 0.8:
+		var al := (a - 0.8) / 0.2
+		var mid := origin + Vector2(aw, ah) * 0.5
+		ci.draw_string_outline(font, mid + Vector2(-aw * 0.5, -10), "Próxima arena", HORIZONTAL_ALIGNMENT_CENTER, aw, 34, 10, Color(c("outline"), al))
+		ci.draw_string(font, mid + Vector2(-aw * 0.5, -10), "Próxima arena", HORIZONTAL_ALIGNMENT_CENTER, aw, 34, Color(1, 1, 1, al))
+		ci.draw_string_outline(font, mid + Vector2(-aw * 0.5, 60), sim.curtain_name(), HORIZONTAL_ALIGNMENT_CENTER, aw, 64, 12, Color(c("outline"), al))
+		ci.draw_string(font, mid + Vector2(-aw * 0.5, 60), sim.curtain_name(), HORIZONTAL_ALIGNMENT_CENTER, aw, 64, Color(c("panel_accent"), al))
 
 
 # ---------------------------------------------------------------- personagens
@@ -544,6 +662,13 @@ func _draw_fx(sim: GameSim, origin: Vector2, ts: float) -> void:
 				var rad := ts * (0.4 if i % 2 == 0 else 0.18) * (1.0 - k * 0.6)
 				star.append(pos + Vector2(cos(a), sin(a)) * rad)
 			ci.draw_colored_polygon(star, Color(1, 1, 1, alpha))
+		elif f.kind == "warp":
+			# Poeirinha saindo da toca da borda, para dentro da arena.
+			var dir := 1.0 if f.x < 1.0 else -1.0
+			for i in range(4):
+				var a := (i - 1.5) * 0.45
+				var dp := pos + Vector2(dir * cos(a), sin(a)) * ts * (0.1 + 0.7 * k)
+				ci.draw_circle(dp, ts * 0.13 * (1.0 - k * 0.6), Color(0.9, 0.85, 0.8, alpha * 0.85))
 		elif f.kind == "dust":
 			for i in range(5):
 				var a := TAU * i / 5.0
@@ -725,7 +850,7 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 	var center := origin + Vector2(aw * 0.5, sim.height * ts * 0.4)
 	if sim.combo >= 2 and sim.combo_timer > 0.0:
 		_text(origin + Vector2(0, 56), "COMBO x%d!" % sim.combo, 32, accent, aw, HORIZONTAL_ALIGNMENT_CENTER)
-	if sim.intermission > 0.0 and not sim.game_over:
+	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over:
 		var n := sim.upcoming_horde()
 		var bonus := n > 1 and (n - 1) % int(sim.rules.bonus_every_hordes) == 0
 		var bx := Rect2(center - Vector2(230, 80), Vector2(460, 156 if bonus else 128))

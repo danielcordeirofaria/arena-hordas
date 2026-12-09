@@ -52,6 +52,25 @@
         "b": "#8d8c99",
         "edge": "#6c6b78"
       }
+    },
+    "bathroom": {
+      "wall": "#e3f4f8",
+      "stripe": "#cde9f0",
+      "wainscot": "#ffffff",
+      "wainscot_line": "#bcdbe6",
+      "decor": "tiles",
+      "shelf": {
+        "top": "#ffffff",
+        "body": "#e2edf2",
+        "shade": "#a9bec8",
+        "grain": "#d0e1e8",
+        "bracket": "#7f98a3"
+      },
+      "floor": {
+        "a": "#d6e8f5",
+        "b": "#f4f9fc",
+        "edge": "#8fb0c6"
+      }
     }
   },
   "shelf": {
