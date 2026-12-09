@@ -134,6 +134,7 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	if static_tex:
 		ci.draw_texture_rect(static_tex, Rect2(shake, vp), false)
 	_draw_tiles(sim, origin, bumped_cells(sim), true)
+	_draw_bumbo_charge(sim, origin)
 	_draw_shadows(sim, origin)
 	for p in sim.pests:
 		_wrapped(sim, origin, p.x, p.w, func(o): _draw_pest(sim, p, o))
@@ -349,6 +350,24 @@ func _draw_bumbo(sim: GameSim, pos: Vector2) -> void:
 	# Usos que sobram: luzinhas em cima.
 	for i in range(sim.bumbo_uses):
 		rect(pos.x + 12 + i * 3, pos.y + 4, 2, 2, Color.html("#ffd84a"))
+
+
+## Bumbo recarregando: fantasma quando está sem usos e barrinha do próximo uso.
+func _draw_bumbo_charge(sim: GameSim, origin: Vector2) -> void:
+	if sim.bumbo_uses >= int(sim.rules.bumbo_uses):
+		return
+	for r in range(sim.height):
+		for col in range(sim.width):
+			if sim.cell(col, r) != "B" or (col > 0 and sim.cell(col - 1, r) == "B"):
+				continue
+			var pos := origin + Vector2(col * T, r * T)
+			if sim.bumbo_uses <= 0:
+				sprite("bumbo", 0, 32, 16, pos + Vector2(16, 16), false, false, Color(1, 1, 1, 0.3))
+			var bx := pos.x + 6
+			var by := pos.y - 5
+			rect(bx - 1, by - 1, 22, 4, c("outline"))
+			rect(bx, by, 20, 2, Color(0.3, 0.3, 0.4))
+			rect(bx, by, roundf(20 * sim.bumbo_charge()), 2, Color.html("#ffd84a"))
 
 
 func _draw_openings(sim: GameSim, origin: Vector2) -> void:

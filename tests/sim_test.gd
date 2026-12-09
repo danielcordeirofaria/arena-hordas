@@ -205,16 +205,24 @@ func _init() -> void:
 	var run := fposmod(sim.player.x - x0, 16.0)
 	check(run > walk * 1.25, "correndo %.2f > andando %.2f tiles em 0,5 s" % [run, walk])
 
-	print("Bumbo recarrega a cada horda")
+	print("Bumbo recarrega por tempo, não por horda")
 	sim = new_sim()
 	idle(sim, 130)
 	sim.bumbo_uses = 0
+	sim.bumbo_timer = 0.0
 	sim.spawn_queue.clear()
 	sim.pests.clear()
 	idle(sim, 1)
 	check(sim.intermission > 0.0, "horda terminou")
 	idle(sim, 60 * 4)
-	check(sim.horde == 2 and sim.bumbo_uses == 3, "horda 2 com Bumbo cheio (%d)" % sim.bumbo_uses)
+	check(sim.horde == 2 and sim.bumbo_uses == 0, "horda nova não enche o Bumbo (%d)" % sim.bumbo_uses)
+	sim.intermission = 999.0
+	idle(sim, int(60 * float(sim.rules.bumbo_recharge_time)) - 60 * 4 - 10)
+	check(sim.bumbo_uses == 0 and sim.bumbo_charge() > 0.9, "quase carregado (%.2f)" % sim.bumbo_charge())
+	idle(sim, 20)
+	check(sim.bumbo_uses == 1, "ganhou um uso depois de %d s" % int(sim.rules.bumbo_recharge_time))
+	idle(sim, int(60 * float(sim.rules.bumbo_recharge_time)) * 5)
+	check(sim.bumbo_uses == int(sim.rules.bumbo_uses), "para no máximo (%d)" % sim.bumbo_uses)
 
 	print("Arena muda a cada horda, com cortina")
 	sim = real_sim()
@@ -499,6 +507,26 @@ func _init() -> void:
 	sim.spawn_timer = 99.0
 	idle(sim, 1)
 	check(sim.lives == lives_before + 1 and sim.poison_count == 0, "5º veneno deu vida (%d -> %d)" % [lives_before, sim.lives])
+
+	print("Garrafa que encontra uma praga volta para o outro lado")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var bug := place_pest(sim, "walker", 9.0, 11.0, -1)
+	bug.state = "flipped"
+	bug.timer = 99.0
+	var bottle := {"id": 98, "x": 7.0, "y": 11.0 - 0.8, "w": 0.6, "h": 0.8, "vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": true, "gone": false}
+	sim.poisons.append(bottle)
+	sim.poison_timer = 999.0
+	idle(sim, 60)
+	check(bottle.dir == -1 and bottle.x < 8.5, "garrafa bateu na barata e virou (x=%.1f)" % bottle.x)
+
+	print("Cada arena tem dois ralos, um em cada canto do chão")
+	for ar in load_arenas():
+		var dr: Array = ar.drains
+		var cols := dr.map(func(d): return int(d[0]))
+		check(dr.size() == 2 and cols.has(0) and cols.has(15) and dr.all(func(d): return int(d[1]) == 11), "%s %s" % [ar.name, dr])
 
 	print("Anúncio dá uma vida, uma vez por partida")
 	sim = new_sim()

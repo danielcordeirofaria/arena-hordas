@@ -35,7 +35,7 @@
     "banheiro"
   ],
   "bumbo_uses": 3,
-  "_bumbo": "Usos do Bumbo por horda; ele recarrega no inicio de cada horda.",
+  "_bumbo": "Usos maximos do Bumbo. Ele recarrega por tempo: ganha 1 uso a cada bumbo_recharge_time segundos, ate o maximo.",
   "bumbo_shake_time": 0.4,
   "last_pest_speed_mult": 1.4,
   "combo_window": 1.5,
@@ -99,5 +99,6 @@
     }
   },
   "_nervosa": "Praga nervosa (levantou depois de virada, Besouro depois do 1o golpe, ultima da horda) anda mais rapido e fica com cara de brava.",
-  "stomp_bounce": 9.0
+  "stomp_bounce": 9.0,
+  "bumbo_recharge_time": 20.0
 }

@@ -17,14 +17,15 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
-- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos por horda; ele recarrega no início de cada horda.
+- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. Tem até 3 usos e recarrega por tempo: ganha 1 uso a cada 20 segundos (`bumbo_recharge_time` em `rules.json`). Uma barrinha em cima dele mostra quanto falta, e sem usos ele fica transparente.
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
 - Pragas: **Barata** (comprida, antenas longas; anda reto: vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda, só pula: cada pulo avança 2 casas, 3 quando nervosa e 4 quando muito nervosa; depois disso volta ao normal) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo).
 - **Hordas:** todas as pragas aparecem desde a horda 1. A horda 1 tem 5 (2 baratas, 1 pulga, 1 besouro, 1 tatuzinho) e cada horda tem uma praga a mais, até 20 na horda 16. A velocidade das pragas e o intervalo entre entradas só mudam em degraus, nas hordas 10, 20, 30... Tudo em `data/hordes.json`.
 - **Tatuzinho-bola** (cinza, de gomos): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o Zeca está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e vale moeda. De lado, andando, ele machuca.
 - Bater por baixo de uma praga virada faz ela levantar, um nível mais nervosa. Praga que cai de uma plataforma segue na mesma direção; só vira se encostar em algo.
 - **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
-- **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena e some no bueiro. Juntar 5 dá 1 vida.
+- **Ralos:** cada arena tem dois, um em cada canto do chão. As pragas entram neles e voltam por uma entrada do alto.
+- **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena (se encontra uma praga, volta para o outro lado) e some no ralo. Juntar 5 dá 1 vida.
 - **Arenas:** Cozinha, Despensa, Porão e Banheiro, uma por horda, em ciclo. Entre uma e outra uma cortina fecha, mostra o nome da próxima e abre. Cada uma tem layout próprio, assimétrico, e toda plataforma dá para alcançar subindo pela esquerda e pela direita (um teste confere isso).
 - **Bordas:** quem sai por um lado entra pelo outro. As bordas têm batente escuro e tocas em cada piso; quem passa escurece ao entrar na toca e solta poeira dos dois lados. Uma praga nervosa continua nervosa depois de passar pela borda ou pelo ralo.
 - As pragas entram por **frestas no teto** e **buracos na parede** e saem por um **ralo no piso**; depois de um tempo voltam por uma das entradas. A tela dá a volta nas laterais.
