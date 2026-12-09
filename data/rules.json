@@ -1,0 +1,37 @@
+{
+  "_comment": "Regras e fisica do jogo. Unidades em tiles e segundos. Valores de partida do GDD; ajuste a vontade no prototipo.",
+  "player": {
+    "speed": 4.0,
+    "accel": 40.0,
+    "width": 0.8,
+    "height": 0.95,
+    "jump_height": 4.4,
+    "short_jump_gravity_mult": 2.5,
+    "coyote_time": 0.08,
+    "jump_buffer": 0.12
+  },
+  "gravity": 60.0,
+  "max_fall_speed": 18.0,
+  "hitbox_scale": 0.8,
+  "start_lives": 3,
+  "max_lives": 5,
+  "respawn_delay": 1.0,
+  "invulnerable_time": 2.0,
+  "flip_time": 5.0,
+  "flip_warning_time": 1.5,
+  "recover_speed_mult": 1.25,
+  "kick_speed": 9.0,
+  "pipe_time": 1.6,
+  "intermission_time": 3.0,
+  "first_horde_delay": 2.0,
+  "bonus_every_hordes": 5,
+  "bumbo_uses": 3,
+  "bumbo_shake_time": 0.4,
+  "last_pest_speed_mult": 1.4,
+  "combo_window": 1.5,
+  "pests": {
+    "walker":  { "width": 0.9, "height": 0.75, "hits": 1, "speed_mult": 1.0 },
+    "hopper":  { "width": 0.8, "height": 0.75, "hits": 1, "speed_mult": 1.0, "hop_interval": 1.1, "hop_speed": 9.0 },
+    "armored": { "width": 0.95, "height": 0.8, "hits": 2, "speed_mult": 0.9, "angry_speed_mult": 1.5 }
+  }
+}
