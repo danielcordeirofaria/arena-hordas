@@ -253,7 +253,7 @@ func _draw_backdrop(sim: GameSim, origin: Vector2) -> void:
 			rect(ox, oy + 122, aw, 3, soft)
 		"tiles":
 			# Espelho, toalha pendurada e um patinho.
-			var mir := Rect2(ox + 42, oy + 90, 26, 19)
+			var mir := Rect2(ox + 132, oy + 100, 26, 19)
 			frame(mir.grow(2), soft, soft.darkened(0.2))
 			rect(mir.position.x, mir.position.y, mir.size.x, mir.size.y, Color.html("#c8eefc"))
 			for k in range(6):
@@ -263,7 +263,7 @@ func _draw_backdrop(sim: GameSim, origin: Vector2) -> void:
 			frame(Rect2(bar.x + 1, bar.y, 16, 21), Color.html("#ffb3c4"), Color.html("#e07890"))
 			for k in range(3):
 				rect(bar.x + 2, bar.y + 14 + k * 2, 14, 1, Color.html("#ff8fa8"))
-			var duck := Vector2(ox + 16, oy + 64)
+			var duck := Vector2(ox + 24, oy + 80)
 			rect(duck.x - 5, duck.y - 4, 10, 4, ol)
 			rect(duck.x - 4, duck.y - 4, 8, 3, Color.html("#ffd84a"))
 			rect(duck.x + 1, duck.y - 8, 5, 5, ol)
