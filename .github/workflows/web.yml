@@ -54,6 +54,12 @@ jobs:
         run: |
           mkdir -p build/web
           ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --export-release "Web" build/web/index.html
+          # O pacote do jogo ganha o hash do commit no nome, para o navegador do celular
+          # não continuar usando a versão antiga guardada em cache depois de publicar.
+          V=${GITHUB_SHA::8}
+          mv build/web/index.pck build/web/index-$V.pck
+          sed -i "s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"index-$V.pck\"/; s/\"index.pck\":/\"index-$V.pck\":/" build/web/index.html
+          grep -q "index-$V.pck" build/web/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
