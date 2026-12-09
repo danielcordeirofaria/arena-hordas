@@ -777,6 +777,16 @@ func _update_poisons() -> void:
 			events.append({"type": "poison_spawn"})
 	var g := float(rules.gravity)
 	for it in poisons:
+		# Encostou numa praga à sua frente: volta para o outro lado.
+		for p in pests:
+			if not (p.state in ["walk", "flipped", "ball"]):
+				continue
+			if absf((it.y + it.h * 0.5) - (p.y + p.h * 0.5)) >= (it.h + p.h) * 0.4:
+				continue
+			var dx := wrap_dx(p.x + p.w * 0.5, it.x + it.w * 0.5)
+			if absf(dx) < (it.w + p.w) * 0.5 and signf(dx) == it.dir:
+				it.dir = -it.dir
+				break
 		it.vx = it.dir * float(pr.speed)
 		# Some ao passar por um ralo.
 		if _over_drain(it):

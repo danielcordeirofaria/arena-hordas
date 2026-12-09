@@ -500,6 +500,26 @@ func _init() -> void:
 	idle(sim, 1)
 	check(sim.lives == lives_before + 1 and sim.poison_count == 0, "5º veneno deu vida (%d -> %d)" % [lives_before, sim.lives])
 
+	print("Garrafa que encontra uma praga volta para o outro lado")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var bug := place_pest(sim, "walker", 9.0, 11.0, -1)
+	bug.state = "flipped"
+	bug.timer = 99.0
+	var bottle := {"id": 98, "x": 7.0, "y": 11.0 - 0.8, "w": 0.6, "h": 0.8, "vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": true, "gone": false}
+	sim.poisons.append(bottle)
+	sim.poison_timer = 999.0
+	idle(sim, 60)
+	check(bottle.dir == -1 and bottle.x < 8.5, "garrafa bateu na barata e virou (x=%.1f)" % bottle.x)
+
+	print("Cada arena tem dois ralos, um em cada canto do chão")
+	for ar in load_arenas():
+		var dr: Array = ar.drains
+		var cols := dr.map(func(d): return int(d[0]))
+		check(dr.size() == 2 and cols.has(0) and cols.has(15) and dr.all(func(d): return int(d[1]) == 11), "%s %s" % [ar.name, dr])
+
 	print("Anúncio dá uma vida, uma vez por partida")
 	sim = new_sim()
 	sim.intermission = 999.0
