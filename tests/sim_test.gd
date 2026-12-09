@@ -268,6 +268,155 @@ func _init() -> void:
 	check(went_pipe and crossed, "passou por ralo e por borda (ralo=%s borda=%s)" % [went_pipe, crossed])
 	check(nerv.angry and is_equal_approx(nerv.speed, nspeed), "voltou nervosa e rápida")
 
+	print("Bater embaixo de uma praga virada faz ela levantar mais nervosa")
+	sim = new_sim()
+	sim.intermission = 999.0
+	var fl := place_pest(sim, "walker", 5.5, 5.0, 1)
+	sim._bump(6, 5)
+	idle(sim, 40)
+	check(fl.state == "flipped", "virou com a primeira batida")
+	var sp0: float = fl.speed
+	sim._bump(6, 5)
+	check(fl.state == "walk" and fl.angry and fl.speed > sp0, "desvirou nervosa (%.2f -> %.2f)" % [sp0, fl.speed])
+
+	print("Praga que cai da plataforma segue na mesma direção")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var faller := place_pest(sim, "walker", 10.5, 5.0, 1)
+	var fell := false
+	var same_dir := true
+	for t in range(240):
+		sim.step({})
+		if not faller.on_ground and faller.y > 5.0:
+			fell = true
+		if fell and faller.dir != 1:
+			same_dir = false
+		if fell and faller.on_ground:
+			break
+	check(fell and same_dir and faller.y > 7.0, "caiu andando para a direita sem virar (y=%.1f)" % faller.y)
+
+	print("Pulga não anda: fica parada e avança só pulando")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var flea := place_pest(sim, "hopper", 5.0, 11.0, 1)
+	flea.hop_timer = 0.5
+	var still_ticks := 0
+	var x_start: float = flea.x
+	var hops := 0
+	var was_ground := true
+	for t in range(150):
+		var before: float = flea.x
+		sim.step({})
+		if flea.on_ground and absf(flea.x - before) < 0.0001:
+			still_ticks += 1
+		if was_ground and not flea.on_ground:
+			hops += 1
+		was_ground = flea.on_ground
+	var moved := fposmod(flea.x - x_start, 16.0)
+	check(still_ticks > 40 and hops >= 2, "parada %d quadros entre %d pulos" % [still_ticks, hops])
+	for lvl in range(4):
+		sim = new_sim()
+		sim.intermission = 999.0
+		sim.player.alive = false
+		sim.player.respawn = 1e9
+		var fz := place_pest(sim, "hopper", 4.0, 11.0, 1)
+		for n in range(lvl):
+			sim._recover(fz)
+		fz.state = "walk"
+		fz.vy = 0.0
+		fz.on_ground = true
+		fz.y = 11.0 - fz.h
+		fz.hop_timer = 0.01
+		var x0f: float = fz.x
+		var left_ground := false
+		for t2 in range(90):
+			sim.step({})
+			if not fz.on_ground:
+				left_ground = true
+			if left_ground and fz.on_ground:
+				break
+		var expect: float = [2.0, 3.0, 4.0, 2.0][lvl]
+		var got := fposmod(fz.x - x0f, 16.0)
+		check(absf(got - expect) < 0.25, "nível %d: pulo de %.2f casas (esperado %d)" % [lvl, got, int(expect)])
+	check(not sim.pests.back().angry, "depois do nível mais nervoso volta ao normal")
+
+	print("Tatuzinho-bola")
+	sim = new_sim()
+	sim.intermission = 999.0
+	var tatu := place_pest(sim, "roller", 6.0, 5.0, 1)
+	sim._bump(6, 5)
+	check(tatu.state == "ball", "batida embaixo vira bola")
+	idle(sim, 30)
+	# Zeca encosta pela esquerda: a bola rola para a direita.
+	sim.player.x = tatu.x - 0.3
+	sim.player.y = tatu.y + tatu.h - sim.player.h
+	sim.player.vy = 0.0
+	sim.player.invulnerable = 0.0
+	sim._check_contacts()
+	check(tatu.state == "rolling" and tatu.dir == 1 and sim.player.alive, "encostar faz rolar para a frente")
+	sim = new_sim()
+	sim.intermission = 999.0
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim.player.x = tatu.x
+	sim.player.y = tatu.y - sim.player.h + 0.2
+	sim.player.vy = 4.0
+	sim.player.facing = -1
+	sim._check_contacts()
+	check(tatu.state == "ball" and sim.player.vy < 0.0, "pisar vira bola e o Zeca quica")
+	tatu.cooldown = 0.0
+	sim.player.y = tatu.y - sim.player.h + 0.2
+	sim.player.vy = 4.0
+	sim._check_contacts()
+	check(tatu.state == "rolling" and tatu.dir == -1, "pisar de novo rola para o lado em que o Zeca vai")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	var standing := place_pest(sim, "armored", 9.0, 11.0, -1)
+	var flipped_one := place_pest(sim, "walker", 12.0, 11.0, -1)
+	flipped_one.state = "flipped"
+	flipped_one.timer = 99.0
+	sim._roll(tatu, 1)
+	var flipped_seen := false
+	for t in range(40):
+		sim.step({})
+		if standing.state == "flipped":
+			flipped_seen = true
+	check(flipped_seen, "rolando vira o besouro de uma vez")
+	check(flipped_one.state == "walk" and flipped_one.angry, "rolando desvira a barata que estava virada")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 4.0, 11.0, -1)
+	var coins0 := sim.coins
+	sim._roll(tatu, -1)
+	idle(sim, 60)
+	check(not sim.pests.has(tatu) and sim.coins > coins0, "bola que cai no ralo sai do jogo e dá moeda")
+	sim = new_sim()
+	sim.intermission = 999.0
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim.player.x = tatu.x + 0.5
+	sim.player.y = tatu.y + tatu.h - sim.player.h
+	sim.player.vy = 0.0
+	sim.player.invulnerable = 0.0
+	sim._check_contacts()
+	check(not sim.player.alive, "tatuzinho andando machuca de lado")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim._curl(tatu)
+	var sp_t: float = tatu.speed
+	idle(sim, 60 * 6)
+	check(tatu.state == "walk" and tatu.angry and tatu.speed > sp_t, "bola desenrola sozinha, mais nervosa")
+
 	print("Toda plataforma das arenas pode ser golpeada por baixo")
 	for ar in load_arenas():
 		var tiles: Array = ar.tiles
@@ -284,6 +433,15 @@ func _init() -> void:
 				if below - r < 2 or below - r > 6:
 					bad.append(Vector2i(col, r))
 		check(bad.is_empty(), "%s %s" % [ar.name, bad])
+
+	print("Toda plataforma das arenas dá para alcançar subindo pelos dois lados")
+	for ar in load_arenas():
+		var missing := reach_problems(ar.tiles, float(load_json("res://data/rules.json").player.jump_height))
+		check(missing.is_empty(), "%s %s" % [ar.name, missing])
+	var old_kitchen := ["................", "................", "................", "..#####.........",
+		"..........####..", "................", "................", "#####....#####..",
+		"................", ".....BB.........", "................", "################"]
+	check(not reach_problems(old_kitchen, 4.4).is_empty(), "o teste acusa a cozinha antiga, que só subia por um lado")
 
 	print("Veneno: anda até o bueiro e some; 5 dão uma vida")
 	sim = new_sim()
@@ -333,15 +491,36 @@ func _init() -> void:
 
 	print("Dificuldade sobe com a horda")
 	sim = new_sim()
-	check(sim.horde_plan(2).mix.keys() == ["walker"], "hordas 1-2 só baratas")
-	check(sim.horde_plan(3).mix.has("hopper") and not sim.horde_plan(4).mix.has("armored"), "hordas 3-4 com pulgas")
-	check(sim.horde_plan(5).mix.has("armored"), "horda 5 com besouros")
+	var hp1 := sim.horde_plan(1)
+	var all_kinds := true
+	for kk in ["walker", "hopper", "armored", "roller"]:
+		if int(hp1.kinds.get(kk, 0)) < 1:
+			all_kinds = false
+	check(all_kinds, "horda 1 já tem barata, pulga, besouro e tatuzinho")
+	var growing := true
+	for hn in range(1, 16):
+		if sim.horde_plan(hn + 1).count <= sim.horde_plan(hn).count:
+			growing = false
+	check(growing, "da horda 1 à 16 cada horda tem mais pragas que a anterior")
+	check(sim.horde_plan(40).count == 20, "quantidade para em 20 pragas")
+	var same_block := true
+	for hn in range(1, 10):
+		if sim.horde_plan(hn).speed != sim.horde_plan(1).speed or sim.horde_plan(hn).interval != sim.horde_plan(1).interval:
+			same_block = false
+	for hn in range(10, 20):
+		if sim.horde_plan(hn).speed != sim.horde_plan(10).speed:
+			same_block = false
+	check(same_block, "velocidade e intervalo iguais da horda 1 à 9 e da 10 à 19")
+	check(sim.horde_plan(10).speed > sim.horde_plan(9).speed and sim.horde_plan(20).speed > sim.horde_plan(19).speed
+		and sim.horde_plan(30).speed > sim.horde_plan(29).speed, "velocidade sobe nas hordas 10, 20 e 30")
+	check(sim.horde_plan(10).interval < sim.horde_plan(9).interval, "entradas mais seguidas a partir da horda 10")
+	check(is_equal_approx(sim.horde_plan(80).speed, 2.5) and is_equal_approx(sim.horde_plan(80).interval, 1.8), "teto de velocidade e intervalo")
 	sim = new_sim()
-	var h1 := sim.horde_plan(1)
-	var h8 := sim.horde_plan(8)
-	var h30 := sim.horde_plan(30)
-	check(h1.count < h8.count and h1.speed < h8.speed, "horda 8 mais difícil que a 1")
-	check(h30.speed > 3.3 and h30.count == 12, "horda 30 no teto (%.1f, %d)" % [h30.speed, h30.count])
+	idle(sim, 60 * 3)
+	var queued := {}
+	for kk in sim.spawn_queue + sim.pests.map(func(q): return q.kind):
+		queued[kk] = int(queued.get(kk, 0)) + 1
+	check(queued.size() == 4 and sim.spawn_queue.size() + sim.pests.size() == 5, "horda 1 solta as 4 pragas (%s)" % [queued])
 
 	print("Mesma seed e mesmos toques = mesma partida")
 	var s1 := run_bot(42)
@@ -355,7 +534,7 @@ func _init() -> void:
 		sim.intermission = 0.0
 		sim.horde = 6
 		sim.horde_speed = 1.8
-		sim.spawn_queue = ["walker", "hopper", "armored", "walker", "hopper", "armored"]
+		sim.spawn_queue = ["walker", "hopper", "armored", "roller", "hopper", "armored"]
 		sim.spawn_interval = 1.0
 		sim.player.alive = false
 		sim.player.respawn = 1e9
@@ -395,3 +574,81 @@ func run_bot(seed_value: int, ticks := 60 * 60 * 2) -> String:
 		held -= 1
 		sim.step({"left": dir < 0, "right": dir > 0, "jump": held > 0, "jump_pressed": press})
 	return "horda=%d tempo=%s moedas=%d vidas=%d fim=%s" % [sim.horde, sim.time_text(), sim.coins, sim.lives, sim.game_over]
+
+
+## Trechos de plataforma ('#') por linha, como listas de colunas; quem encosta na
+## borda continua do outro lado (a arena dá a volta). O chão é a última linha inteira.
+func platform_segments(tiles: Array) -> Array:
+	var out := []
+	var w := String(tiles[0]).length()
+	for r in range(tiles.size() - 1):
+		var row := String(tiles[r])
+		var start := -1
+		for c in range(w):
+			if row[c] != "#":
+				start = c
+				break
+		if start < 0:
+			continue
+		var cur := []
+		for k in range(1, w + 1):
+			var c := (start + k) % w
+			if row[c] == "#":
+				cur.append(c)
+			elif not cur.is_empty():
+				out.append({"r": r, "cols": cur})
+				cur = []
+		if not cur.is_empty():
+			out.append({"r": r, "cols": cur})
+	return out
+
+
+## Para cada plataforma, procura uma subida pela esquerda e outra pela direita a partir
+## do chão: de um piso alcançável até 4 linhas abaixo (o pulo sobe jump_height), o Zeca
+## pula numa coluna livre ao lado da ponta (ou até 2 colunas mais longe, com o caminho
+## livre) e entra por cima. O Bumbo não serve de apoio (some quando acaba) mas bloqueia.
+## Devolve as pontas sem subida.
+func reach_problems(tiles: Array, jump_height: float) -> Array:
+	var w := String(tiles[0]).length()
+	var h := tiles.size()
+	var all := [{"r": h - 1, "cols": range(w)}] + platform_segments(tiles)
+	var max_dy := int(floor(jump_height - 0.4))
+	var reached := {0: true}
+	var approach := {}
+	var changed := true
+	while changed:
+		changed = false
+		for i in range(all.size()):
+			if not reached.has(i):
+				continue
+			var low: Dictionary = all[i]
+			for j in range(1, all.size()):
+				var high: Dictionary = all[j]
+				var dy: int = int(low.r) - int(high.r)
+				if dy < 1 or dy > max_dy:
+					continue
+				for side in [-1, 1]:
+					var end: int = high.cols[0] if side < 0 else high.cols[high.cols.size() - 1]
+					var path := []
+					for k in range(1, 4):
+						var c := posmod(end + side * k, w)
+						path.append(c)
+						if not low.cols.has(c):
+							continue
+						var clear := true
+						for pc in path:
+							for rr in range(int(high.r) - 1, int(low.r)):
+								if rr >= 0 and String(tiles[rr])[pc] != ".":
+									clear = false
+						if clear:
+							approach["%d|%d" % [j, side]] = true
+							if not reached.has(j):
+								reached[j] = true
+								changed = true
+							break
+	var missing := []
+	for j in range(1, all.size()):
+		for side in [-1, 1]:
+			if not approach.has("%d|%d" % [j, side]):
+				missing.append("linha %d col %d %s" % [all[j].r, all[j].cols[0], "esq" if side < 0 else "dir"])
+	return missing
