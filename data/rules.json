@@ -20,14 +20,18 @@
   "invulnerable_time": 2.0,
   "flip_time": 5.0,
   "flip_warning_time": 1.5,
-  "recover_speed_mult": 1.25,
+  "recover_speed_mult": 1.4,
   "kick_speed": 9.0,
   "pipe_time": 1.6,
   "intermission_time": 3.0,
   "first_horde_delay": 2.0,
   "bonus_every_hordes": 5,
   "arena_every_hordes": 3,
-  "arenas": ["cozinha", "despensa", "porao"],
+  "arenas": [
+    "cozinha",
+    "despensa",
+    "porao"
+  ],
   "bumbo_uses": 3,
   "_bumbo": "Usos do Bumbo por horda; ele recarrega no inicio de cada horda.",
   "bumbo_shake_time": 0.4,
@@ -36,7 +40,10 @@
   "poison": {
     "_comment": "Bonus de veneno: surge numa saida do alto, anda ate o bueiro do chao e some. Juntar 'collect' da a recompensa: 'life' (+1 vida) ou 'skip_horde' (pula a horda).",
     "first_delay": 8.0,
-    "interval": [12.0, 18.0],
+    "interval": [
+      12.0,
+      18.0
+    ],
     "speed": 2.4,
     "width": 0.6,
     "height": 0.8,
@@ -50,8 +57,27 @@
     "ad_seconds": 5.0
   },
   "pests": {
-    "walker":  { "width": 0.9, "height": 0.75, "hits": 1, "speed_mult": 1.0 },
-    "hopper":  { "width": 0.8, "height": 0.75, "hits": 1, "speed_mult": 1.0, "hop_interval": 1.1, "hop_speed": 9.0 },
-    "armored": { "width": 0.95, "height": 0.8, "hits": 2, "speed_mult": 0.9, "angry_speed_mult": 1.5 }
-  }
+    "walker": {
+      "width": 0.9,
+      "height": 0.75,
+      "hits": 1,
+      "speed_mult": 1.0
+    },
+    "hopper": {
+      "width": 0.7,
+      "height": 0.62,
+      "hits": 1,
+      "speed_mult": 1.0,
+      "hop_interval": 1.1,
+      "hop_speed": 9.0
+    },
+    "armored": {
+      "width": 0.95,
+      "height": 0.8,
+      "hits": 2,
+      "speed_mult": 0.9,
+      "angry_speed_mult": 1.5
+    }
+  },
+  "_nervosa": "Praga nervosa (levantou depois de virada, Besouro depois do 1o golpe, ultima da horda) anda mais rapido e fica com cara de brava."
 }

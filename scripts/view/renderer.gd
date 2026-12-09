@@ -139,6 +139,7 @@ func draw_static(canvas: CanvasItem, sim: GameSim, view: Dictionary) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, vp), c("panel"))
 	_draw_backdrop(sim, origin, ts)
 	_draw_tiles(sim, origin, ts, bumped_cells(sim), false)
+	_draw_openings(sim, origin, ts)
 
 
 ## Tudo o que se mexe, por cima da textura do cenário fixo.
@@ -176,7 +177,6 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	ci.draw_rect(Rect2(origin.x + aw, 0, vp.x - origin.x - aw, vp.y), panel)
 	ci.draw_rect(Rect2(0, origin.y + ah, vp.x, vp.y - origin.y - ah), panel)
 	ci.draw_rect(Rect2(0, 0, vp.x, origin.y), panel)
-	_draw_pipes(sim, origin, ts)
 	_draw_hud(sim, view)
 
 
@@ -279,8 +279,10 @@ func _draw_shadows(sim: GameSim, origin: Vector2, ts: float) -> void:
 func _draw_tiles(sim: GameSim, origin: Vector2, ts: float, cells: Dictionary, only_listed: bool) -> void:
 	if only_listed and cells.is_empty():
 		return
-	var sh: Dictionary = theme.shelf
-	var fl: Dictionary = theme.floor
+	var bd: Dictionary = theme.backdrops.get(String(sim.arena.get("backdrop", "")), {})
+	var sh: Dictionary = bd.get("shelf", theme.shelf)
+	var fl: Dictionary = bd.get("floor", theme.floor)
+	var shelf_key := String(sim.arena.get("backdrop", ""))
 	var outline := c("outline")
 	for r in range(sim.height):
 		for col in range(sim.width):
@@ -310,7 +312,7 @@ func _draw_tiles(sim: GameSim, origin: Vector2, ts: float, cells: Dictionary, on
 			var right_end := col == sim.width - 1 or sim.cell(col + 1, r) == "."
 			var top := pos.y + ts * 0.05
 			var body := Rect2(pos.x, top, ts, ts * 0.9)
-			var sb_key := "shelf%d%d" % [int(left_end), int(right_end)]
+			var sb_key := "shelf%s%d%d" % [shelf_key, int(left_end), int(right_end)]
 			if not boxes.has(sb_key):
 				boxes[sb_key] = _shelf_box(left_end, right_end, Color.html(sh.body), outline)
 			boxes[sb_key].draw(ci.get_canvas_item(), body)
@@ -375,27 +377,44 @@ func _draw_bumbo(sim: GameSim, pos: Vector2, ts: float, off: float) -> void:
 		ci.draw_circle(lp, ts * 0.045, Color.html(bm.light) if lit else Color.html(bm.dark).darkened(0.3))
 
 
-func _draw_pipes(sim: GameSim, origin: Vector2, ts: float) -> void:
-	var aw := sim.width * ts
-	var pp: Dictionary = theme.pipe
+## Frestas no teto e buracos na parede (entradas) e ralos (saídas).
+func _draw_openings(sim: GameSim, origin: Vector2, ts: float) -> void:
 	var outline := c("outline")
-	var ends: Array = []
-	for ex in sim.arena.exits:
-		ends.append([float(ex.floor_y), int(ex.dir) > 0])
-	ends.append([float(sim.arena.pipe_floor_y), true])
-	ends.append([float(sim.arena.pipe_floor_y), false])
-	for e in ends:
-		var y: float = origin.y + float(e[0]) * ts
-		var left: bool = e[1]
-		var x := origin.x - ts * 0.62 if left else origin.x + aw - ts * 0.08
-		var r := Rect2(x, y - ts * 1.2, ts * 0.7, ts * 1.2)
-		box(r, Color.html(pp.body), 10, outline, 3)
-		ci.draw_rect(Rect2(r.position.x + (8 if left else ts * 0.55), r.position.y + 8, 5, r.size.y - 16), Color.html(pp.light))
-		var hole := Rect2(r.position.x + (ts * 0.34 if left else ts * 0.06), r.position.y + ts * 0.14, ts * 0.3, ts * 0.92)
-		box(hole, Color.html(pp.dark), 8)
-		for i in range(4):
-			var gy := hole.position.y + hole.size.y * (0.2 + 0.2 * i)
-			ci.draw_line(Vector2(hole.position.x + 2, gy), Vector2(hole.end.x - 2, gy), Color.html(pp.body).darkened(0.2), 3)
+	var dark := Color.html(theme.pipe.dark)
+	var metal := Color.html(theme.pipe.body)
+	for e in sim.arena.entries:
+		if String(e.kind) == "wall":
+			var left := String(e.side) == "left"
+			var base := origin + Vector2(0.0 if left else sim.width, float(e.floor_y)) * ts
+			var dir := 1.0 if left else -1.0
+			var pts := PackedVector2Array()
+			for i in range(13):
+				var a := PI * i / 12.0
+				pts.append(base + Vector2(dir * sin(a) * ts * 0.7, -ts * 0.55 + cos(a) * ts * 0.5 - ts * 0.45))
+			pts.append(base)
+			ci.draw_colored_polygon(pts, outline)
+			# Tijolinhos soltos em volta.
+			for k in range(3):
+				var bp := base + Vector2(dir * ts * (0.75 + 0.1 * k), -ts * (0.3 + 0.35 * k))
+				ci.draw_rect(Rect2(bp - Vector2(ts * 0.12, ts * 0.07), Vector2(ts * 0.24, ts * 0.14)), metal.darkened(0.1))
+		else:
+			var cx: float = origin.x + float(e.x) * ts
+			var y := origin.y
+			var crack := PackedVector2Array([
+				Vector2(cx - ts * 0.6, y), Vector2(cx + ts * 0.6, y), Vector2(cx + ts * 0.42, y + ts * 0.22),
+				Vector2(cx + ts * 0.15, y + ts * 0.3), Vector2(cx - ts * 0.05, y + ts * 0.42),
+				Vector2(cx - ts * 0.25, y + ts * 0.28), Vector2(cx - ts * 0.5, y + ts * 0.2)])
+			ci.draw_colored_polygon(crack, outline)
+			ci.draw_line(Vector2(cx + ts * 0.42, y + ts * 0.22), Vector2(cx + ts * 0.7, y + ts * 0.5), outline, 2)
+			ci.draw_line(Vector2(cx - ts * 0.5, y + ts * 0.2), Vector2(cx - ts * 0.8, y + ts * 0.35), outline, 2)
+	for d in sim.arena.drains:
+		var pos := origin + Vector2(float(d[0]), float(d[1])) * ts
+		var r := Rect2(pos + Vector2(ts * 0.12, -ts * 0.05), Vector2(ts * 0.76, ts * 0.22))
+		box(r.grow(3), outline, 6)
+		box(r, dark, 5)
+		for k in range(4):
+			var x := r.position.x + r.size.x * (0.2 + 0.2 * k)
+			ci.draw_line(Vector2(x, r.position.y + 2), Vector2(x, r.end.y - 2), metal, 3)
 
 
 # ---------------------------------------------------------------- personagens
@@ -405,6 +424,7 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2, ts: float) -> void
 		return
 	var center: Vector2 = origin + Vector2(p.x + p.w * 0.5, p.y + p.h * 0.5) * ts
 	var flipped: bool = p.state != "walk"
+	var nervous: bool = p.angry and not flipped
 	var rot := 0.0
 	if p.state == "flipped":
 		rot = PI
@@ -412,70 +432,96 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2, ts: float) -> void
 			center.x += sin(sim.tick * 1.9) * ts * 0.06
 	elif p.state == "kicked":
 		rot = PI + sim.tick * 0.35 * signf(p.vx)
+	elif nervous:
+		# Tremidinha de nervoso.
+		center += Vector2(sin(sim.tick * 2.3 + p.id), cos(sim.tick * 1.7)) * ts * 0.02
 	var face := float(p.dir)
 	if textures.has(p.kind):
 		_local(center, ts, face, rot)
-		ci.draw_texture_rect(textures[p.kind], Rect2(-p.w * 0.5, -p.h * 0.5, p.w, p.h), false, Color(1, 0.6, 0.6) if p.last else Color.WHITE)
+		ci.draw_texture_rect(textures[p.kind], Rect2(-p.w * 0.5, -p.h * 0.5, p.w, p.h), false, Color(1, 0.6, 0.6) if nervous else Color.WHITE)
 		_reset()
 		return
 
 	var pc: Dictionary = theme.pests[p.kind]
-	var body := Color.html(pc.body)
-	var belly := Color.html(pc.belly)
-	var shine := Color.html(pc.shine)
-	if p.angry and pc.has("angry"):
-		body = Color.html(pc.angry)
-	if p.last:
-		body = c("last_pest")
-		shine = body.lightened(0.4)
+	var look: Dictionary = pc
+	var variants: Array = pc.get("variants", [])
+	if not variants.is_empty():
+		look = variants[int(p.id) % variants.size()]
+	var body := Color.html(look.body)
+	var belly := Color.html(look.belly)
+	var shine := Color.html(look.shine)
+	if nervous:
+		var pulse := 0.55 + 0.2 * sin(sim.tick * 0.5)
+		body = body.lerp(c("nervous"), 0.75 if p.last else pulse)
 	var hw: float = p.w * 0.5
 	var hh: float = p.h * 0.5
-	var t: float = float(sim.tick) * (0.55 if p.state == "walk" else 0.9) + p.id
-	var mood := "dizzy" if flipped else ("angry" if p.angry or p.last else "")
+	var speed_anim := 0.55 * (1.8 if nervous else 1.0)
+	var t: float = float(sim.tick) * (speed_anim if p.state == "walk" else 0.9) + p.id
+	var mood := "dizzy" if flipped else ("angry" if nervous else "")
 	var leg_col := c("outline")
 	_local(center, ts, face, rot)
 
 	match p.kind:
 		"walker":
-			# Barata: corpo oval comprido, antenas com cachinho.
+			# Barata: corpo comprido e baixo, antenas longas com cachinho.
 			for i in range(3):
 				var lx := -hw * 0.55 + i * hw * 0.55
 				var sw := sin(t + i * 2.0) * 0.08
 				line(Vector2(lx, hh * 0.3), Vector2(lx + sw - 0.06, hh + 0.02), leg_col, 0.07)
-			oval(Vector2(-hw * 0.08, 0.02), Vector2(hw * 0.95, hh * 0.85), body)
-			oval(Vector2(-hw * 0.25, hh * 0.25), Vector2(hw * 0.55, hh * 0.38), belly, false)
-			line(Vector2(-hw * 0.45, -hh * 0.6), Vector2(-hw * 0.45, hh * 0.2), body.darkened(0.25), 0.05)
-			oval(Vector2(-hw * 0.4, -hh * 0.45), Vector2(hw * 0.22, hh * 0.15), shine, false)
+			oval(Vector2(-hw * 0.1, 0.05), Vector2(hw * 1.0, hh * 0.8), body)
+			oval(Vector2(-hw * 0.25, hh * 0.28), Vector2(hw * 0.55, hh * 0.34), belly, false)
+			match String(look.get("mark", "none")):
+				"stripes":
+					for k in range(2):
+						var sx := -hw * (0.15 + 0.35 * k)
+						line(Vector2(sx, -hh * 0.65), Vector2(sx - 0.03, hh * 0.15), body.darkened(0.3), 0.05)
+				"spots":
+					ci.draw_circle(Vector2(-hw * 0.2, -hh * 0.3), 0.07, belly)
+					ci.draw_circle(Vector2(-hw * 0.6, -hh * 0.05), 0.06, belly)
+					ci.draw_circle(Vector2(0.0, 0.0), 0.05, belly)
+			oval(Vector2(-hw * 0.45, -hh * 0.45), Vector2(hw * 0.22, hh * 0.14), shine, false)
 			var head := Vector2(hw * 0.62, -hh * 0.1)
-			oval(head, Vector2(0.26, 0.24), body)
-			ci.draw_polyline(PackedVector2Array([head + Vector2(0.05, -0.2), head + Vector2(0.25, -0.55), head + Vector2(0.42, -0.6), head + Vector2(0.45, -0.48)]), leg_col, 0.035, true)
-			ci.draw_polyline(PackedVector2Array([head + Vector2(-0.05, -0.22), head + Vector2(0.0, -0.6), head + Vector2(0.14, -0.7), head + Vector2(0.2, -0.6)]), leg_col, 0.035, true)
-			eyes(head + Vector2(0.06, -0.03), 0.085, 1.0, mood)
-			ci.draw_circle(head + Vector2(0.2, 0.13), 0.05, c("cheeks"))
+			oval(head, Vector2(0.27, 0.25), body)
+			var wig := sin(t * 0.7) * 0.05
+			ci.draw_polyline(PackedVector2Array([head + Vector2(0.05, -0.2), head + Vector2(0.25, -0.55 + wig), head + Vector2(0.42, -0.6 + wig), head + Vector2(0.45, -0.48 + wig)]), leg_col, 0.035, true)
+			ci.draw_polyline(PackedVector2Array([head + Vector2(-0.05, -0.22), head + Vector2(0.0, -0.6 - wig), head + Vector2(0.14, -0.7 - wig), head + Vector2(0.2, -0.6 - wig)]), leg_col, 0.035, true)
+			eyes(head + Vector2(0.06, -0.03), 0.09, 1.0, mood)
+			if String(look.get("mark", "")) == "mustache":
+				ci.draw_arc(head + Vector2(0.12, 0.14), 0.08, PI * 1.1, PI * 1.9, 6, leg_col, 0.04, true)
+				ci.draw_arc(head + Vector2(0.28, 0.14), 0.08, PI * 1.1, PI * 1.9, 6, leg_col, 0.04, true)
+			else:
+				ci.draw_circle(head + Vector2(0.2, 0.13), 0.05, c("cheeks"))
 		"hopper":
-			# Pulga: bolinha com pernão de trás.
-			var crouch := 0.0 if p.on_ground else 0.15
-			poly(PackedVector2Array([Vector2(-hw * 0.5, hh * 0.2), Vector2(-hw * 1.05, hh * 0.55 - crouch), Vector2(-hw * 0.7, hh + 0.02), Vector2(-hw * 0.3, hh * 0.6)]), body.darkened(0.2))
-			line(Vector2(hw * 0.2, hh * 0.6), Vector2(hw * 0.3, hh + 0.02), leg_col, 0.07)
-			oval(Vector2.ZERO, Vector2(hw * 0.95, hh * 0.95), body)
-			oval(Vector2(hw * 0.05, hh * 0.35), Vector2(hw * 0.55, hh * 0.4), belly, false)
+			# Pulga: pequena e redonda, com um pernão de mola atrás.
+			var crouch := 0.0 if p.on_ground else 0.18
+			poly(PackedVector2Array([Vector2(-hw * 0.4, hh * 0.1), Vector2(-hw * 1.25, hh * 0.45 - crouch), Vector2(-hw * 0.85, hh + 0.04), Vector2(-hw * 0.2, hh * 0.55)]), body.darkened(0.2))
+			line(Vector2(hw * 0.25, hh * 0.6), Vector2(hw * 0.35, hh + 0.03), leg_col, 0.07)
+			oval(Vector2.ZERO, Vector2(hw * 0.95, hh * 0.98), body)
+			oval(Vector2(hw * 0.05, hh * 0.38), Vector2(hw * 0.55, hh * 0.38), belly, false)
 			oval(Vector2(-hw * 0.35, -hh * 0.5), Vector2(hw * 0.25, hh * 0.15), shine, false)
-			line(Vector2(hw * 0.3, -hh * 0.8), Vector2(hw * 0.55, -hh * 1.35), leg_col, 0.05)
-			eyes(Vector2(hw * 0.3, -hh * 0.15), 0.1, 1.0, mood)
-			ci.draw_circle(Vector2(hw * 0.7, hh * 0.25), 0.055, c("cheeks"))
+			line(Vector2(hw * 0.35, -hh * 0.8), Vector2(hw * 0.65, -hh * 1.45), leg_col, 0.045)
+			ci.draw_circle(Vector2(hw * 0.65, -hh * 1.45), 0.045, leg_col)
+			eyes(Vector2(hw * 0.3, -hh * 0.1), 0.1, 1.0, mood)
+			ci.draw_circle(Vector2(hw * 0.72, hh * 0.3), 0.05, c("cheeks"))
 		"armored":
-			# Besouro: casco redondo dividido, cabeça escura.
+			# Besouro: casco alto e brilhante com chifre, cara de durão.
 			for i in range(3):
 				var lx := -hw * 0.5 + i * hw * 0.5
-				line(Vector2(lx, hh * 0.4), Vector2(lx + sin(t + i * 2.0) * 0.07, hh + 0.02), leg_col, 0.08)
-			var head := Vector2(hw * 0.68, hh * 0.15)
+				line(Vector2(lx, hh * 0.45), Vector2(lx + sin(t + i * 2.0) * 0.07, hh + 0.02), leg_col, 0.09)
+			var head := Vector2(hw * 0.7, hh * 0.18)
 			oval(head, Vector2(0.24, 0.22), belly)
-			oval(Vector2(-hw * 0.1, -hh * 0.05), Vector2(hw * 0.85, hh * 0.9), body)
-			line(Vector2(-hw * 0.1, -hh * 0.92), Vector2(-hw * 0.1, hh * 0.8), body.darkened(0.3), 0.06)
-			oval(Vector2(-hw * 0.45, -hh * 0.45), Vector2(hw * 0.2, hh * 0.18), shine, false)
-			ci.draw_circle(Vector2(hw * 0.2, -hh * 0.2), 0.06, body.darkened(0.25))
-			ci.draw_circle(Vector2(-hw * 0.4, hh * 0.3), 0.05, body.darkened(0.25))
-			eyes(head + Vector2(0.06, -0.02), 0.075, 1.0, mood)
+			poly(PackedVector2Array([head + Vector2(0.12, -0.12), head + Vector2(0.42, -0.5), head + Vector2(0.24, -0.06)]), Color.html(pc.get("horn", "#f2d36b")))
+			oval(Vector2(-hw * 0.12, -hh * 0.12), Vector2(hw * 0.88, hh * 0.95), body)
+			line(Vector2(-hw * 0.12, -hh * 1.0), Vector2(-hw * 0.12, hh * 0.75), body.darkened(0.35), 0.07)
+			oval(Vector2(-hw * 0.5, -hh * 0.55), Vector2(hw * 0.24, hh * 0.18), shine, false)
+			oval(Vector2(hw * 0.25, -hh * 0.5), Vector2(hw * 0.1, hh * 0.08), shine, false)
+			eyes(head + Vector2(0.04, 0.0), 0.075, 1.0, "angry" if not flipped else "dizzy")
+	if nervous:
+		# Fumacinha de raiva saindo da cabeça.
+		for k in range(2):
+			var ph := fmod(float(sim.tick) * 0.03 + k * 0.5 + p.id * 0.13, 1.0)
+			var sp := Vector2(hw * (0.3 + 0.4 * k), -hh - 0.15 - ph * 0.45)
+			ci.draw_circle(sp, 0.09 * (1.0 - ph * 0.5), Color(1, 1, 1, 0.75 * (1.0 - ph)))
 	_reset()
 
 
@@ -498,6 +544,11 @@ func _draw_fx(sim: GameSim, origin: Vector2, ts: float) -> void:
 				var rad := ts * (0.4 if i % 2 == 0 else 0.18) * (1.0 - k * 0.6)
 				star.append(pos + Vector2(cos(a), sin(a)) * rad)
 			ci.draw_colored_polygon(star, Color(1, 1, 1, alpha))
+		elif f.kind == "dust":
+			for i in range(5):
+				var a := TAU * i / 5.0
+				var dp := pos + Vector2(cos(a), sin(a) * 0.5) * ts * (0.15 + 0.5 * k)
+				ci.draw_circle(dp, ts * 0.16 * (1.0 - k * 0.5), Color(0.85, 0.8, 0.75, alpha * 0.8))
 		else:
 			var p := pos - Vector2(100, ts * 1.1 * k)
 			var col := Color(1, 0.85, 0.3, alpha)
@@ -561,40 +612,48 @@ func _draw_player(sim: GameSim, origin: Vector2, ts: float) -> void:
 			var y := -0.15 + i * 0.18
 			var ln := 0.25 + 0.1 * sin(sim.tick * 0.8 + i)
 			line(Vector2(-0.6, y), Vector2(-0.6 - ln, y), Color(1, 1, 1, 0.8), 0.05)
-	# Borrifador nas costas.
-	box_local(Rect2(-0.52, -0.12, 0.22, 0.42), Color.html(t.tank))
-	line(Vector2(-0.4, -0.1), Vector2(-0.25, -0.3), outline, 0.05)
-	# Pernas.
-	var ly := hh - 0.2
+	# Proporções de mascote: cabeça e boné grandes, corpo pequeno e um
+	# borrifador grande nas mãos, para ler bem em tela pequena.
+	var tank := Color.html(t.tank)
+	var nozzle := Color.html(t.nozzle)
+	# Tanque nas costas.
+	box_local(Rect2(-0.6, -0.12, 0.26, 0.48), tank)
+	ci.draw_rect(Rect2(-0.6, 0.02, 0.26, 0.08), tank.darkened(0.25))
+	# Pernas curtinhas.
+	var ly := hh - 0.17
 	var legs := overall.darkened(0.3)
 	if air:
-		box_local(Rect2(-0.24, ly - 0.06, 0.18, 0.2), legs)
-		box_local(Rect2(0.06, ly - 0.02, 0.18, 0.2), legs)
+		box_local(Rect2(-0.22, ly - 0.06, 0.17, 0.17), legs)
+		box_local(Rect2(0.05, ly - 0.02, 0.17, 0.17), legs)
 	else:
-		box_local(Rect2(-0.24 + swing, ly, 0.18, 0.2), legs)
-		box_local(Rect2(0.06 - swing, ly, 0.18, 0.2), legs)
-	# Corpo: camiseta + macacão com alças.
-	oval(Vector2(0, 0.14), Vector2(0.33, 0.24), shirt)
-	poly(PackedVector2Array([Vector2(-0.3, 0.06), Vector2(0.3, 0.06), Vector2(0.33, 0.24), Vector2(0.22, 0.36), Vector2(-0.22, 0.36), Vector2(-0.33, 0.24)]), overall)
-	line(Vector2(-0.18, 0.08), Vector2(-0.14, -0.06), overall, 0.07)
-	line(Vector2(0.18, 0.08), Vector2(0.14, -0.06), overall, 0.07)
-	ci.draw_circle(Vector2(0.0, 0.2), 0.04, Color.html("#ffd84a"))
-	# Braço com o bico do borrifador.
-	var arm := Vector2(0.3, 0.1 + (-0.12 if air else 0.0))
-	line(Vector2(0.15, 0.08), arm, outline, 0.14)
-	line(Vector2(0.15, 0.08), arm, skin, 0.09)
-	line(arm, arm + Vector2(0.16, -0.02), outline, 0.12)
-	line(arm, arm + Vector2(0.15, -0.02), Color.html(t.nozzle), 0.07)
-	# Cabeça.
-	var head := Vector2(0.03, -0.22)
-	dot(head, 0.27, skin)
-	# Boné virado (aba para trás).
-	poly(PackedVector2Array([head + Vector2(-0.28, -0.04), head + Vector2(-0.26, -0.18), head + Vector2(-0.1, -0.29), head + Vector2(0.12, -0.29), head + Vector2(0.27, -0.16), head + Vector2(0.28, -0.04)]), cap)
-	poly(PackedVector2Array([head + Vector2(-0.26, -0.1), head + Vector2(-0.5, -0.04), head + Vector2(-0.48, 0.02), head + Vector2(-0.24, -0.02)]), cap.darkened(0.2))
-	ci.draw_circle(head + Vector2(0.02, -0.29), 0.04, Color.WHITE)
-	eyes(head + Vector2(0.09, 0.02), 0.07, 1.0, "dizzy" if pl.dying else "")
-	ci.draw_circle(head + Vector2(0.22, 0.12), 0.045, c("cheeks"))
-	ci.draw_arc(head + Vector2(0.1, 0.11), 0.07, 0.3, PI - 0.3, 10, outline, 0.035, true)
+		box_local(Rect2(-0.22 + swing, ly, 0.17, 0.17), legs)
+		box_local(Rect2(0.05 - swing, ly, 0.17, 0.17), legs)
+	# Corpo pequeno: camiseta + macacão.
+	oval(Vector2(0, 0.2), Vector2(0.28, 0.19), shirt)
+	poly(PackedVector2Array([Vector2(-0.26, 0.14), Vector2(0.26, 0.14), Vector2(0.28, 0.27), Vector2(0.19, 0.36), Vector2(-0.19, 0.36), Vector2(-0.28, 0.27)]), overall)
+	line(Vector2(-0.15, 0.15), Vector2(-0.12, 0.04), overall, 0.07)
+	line(Vector2(0.15, 0.15), Vector2(0.12, 0.04), overall, 0.07)
+	ci.draw_circle(Vector2(0.0, 0.25), 0.035, Color.html("#ffd84a"))
+	# Borrifador grande nas mãos, apontado para a frente.
+	var gun := Vector2(0.4, 0.16 + (-0.1 if air else 0.0))
+	line(Vector2(0.1, 0.16), gun + Vector2(-0.08, 0.06), outline, 0.13)
+	line(Vector2(0.1, 0.16), gun + Vector2(-0.08, 0.06), skin, 0.08)
+	oval(gun + Vector2(0.0, 0.08), Vector2(0.12, 0.14), nozzle)
+	poly(PackedVector2Array([gun + Vector2(-0.08, -0.08), gun + Vector2(0.14, -0.1), gun + Vector2(0.32, -0.06), gun + Vector2(0.32, 0.0), gun + Vector2(0.08, 0.0), gun + Vector2(-0.08, -0.02)]), Color.html("#ff5fa2"))
+	oval(gun + Vector2(-0.04, 0.04), Vector2(0.03, 0.06), Color(1, 1, 1, 0.6), false)
+	# Cabeça grande.
+	var head := Vector2(0.02, -0.3)
+	dot(head, 0.36, skin)
+	# Cabelo saindo do boné.
+	ci.draw_circle(head + Vector2(-0.3, -0.02), 0.08, Color.html(t.hair))
+	# Boné virado (aba para trás), bem grande.
+	poly(PackedVector2Array([head + Vector2(-0.38, -0.04), head + Vector2(-0.35, -0.24), head + Vector2(-0.14, -0.39), head + Vector2(0.16, -0.39), head + Vector2(0.36, -0.22), head + Vector2(0.38, -0.04)]), cap)
+	poly(PackedVector2Array([head + Vector2(-0.34, -0.12), head + Vector2(-0.68, -0.05), head + Vector2(-0.66, 0.03), head + Vector2(-0.32, -0.02)]), cap.darkened(0.2))
+	ci.draw_circle(head + Vector2(0.02, -0.39), 0.05, Color.WHITE)
+	ci.draw_rect(Rect2(head + Vector2(-0.38, -0.08), Vector2(0.76, 0.05)), cap.darkened(0.15))
+	eyes(head + Vector2(0.12, 0.04), 0.095, 1.0, "dizzy" if pl.dying else "")
+	ci.draw_circle(head + Vector2(0.3, 0.17), 0.06, c("cheeks"))
+	ci.draw_arc(head + Vector2(0.14, 0.17), 0.09, 0.3, PI - 0.3, 10, outline, 0.04, true)
 	_reset()
 
 

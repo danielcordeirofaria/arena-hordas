@@ -19,9 +19,11 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
 - O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos por horda; ele recarrega no início de cada horda.
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
-- Pragas: **Barata** (anda reto, hordas 1+), **Pulga** (pula em arcos curtos, hordas 3+) e **Besouro** (o 1º golpe só o deixa bravo e mais rápido, hordas 5+).
+- Pragas: **Barata** (comprida, antenas longas; anda reto, hordas 1+; vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; pula em arcos curtos, hordas 3+) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo, hordas 5+).
+- **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
 - **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena e some no bueiro. Juntar 5 dá 1 vida.
-- **Arenas:** Cozinha, Despensa e Porão se alternam a cada 3 hordas.
+- **Arenas:** Cozinha, Despensa e Porão se alternam a cada 3 hordas. Cada uma tem layout próprio, assimétrico, com plataformas em alturas diferentes e o Bumbo fora do centro.
+- As pragas entram por **frestas no teto** e **buracos na parede** e saem por um **ralo no piso**; depois de um tempo voltam por uma das entradas. A tela dá a volta nas laterais.
 - Pragas não se atravessam: ao encostar em outra (de pé ou virada), viram para o outro lado.
 - O botão de alto-falante no canto de cima (ou a tecla M) liga e desliga o som.
 - Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
@@ -34,7 +36,7 @@ Regras, arte e dados ficam separados para que um tema novo seja só troca de art
 ```
 data/rules.json             física e regras (tiles e segundos), ajustáveis sem mexer no código
 data/hordes.json            quantidade, velocidade e tipos de praga por faixa de horda
-data/arenas/*.json          layouts 16x12 ('#' plataforma, 'B' Bumbo); a ordem fica em rules.json
+data/arenas/*.json          layouts 16x12 ('#' plataforma, 'B' Bumbo), entradas e ralos; a ordem fica em rules.json
 data/themes/dedetizacao.json cores e nomes do tema; "sprites" aceita imagens por papel
 scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com seed (determinística)
 scripts/view/renderer.gd    desenho provisório a partir do tema

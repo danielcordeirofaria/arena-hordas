@@ -304,26 +304,58 @@ func _add_fx(kind: String, x: float, y: float, text := "", life := 0.6) -> void:
 
 # ---------------------------------------------------------------- pragas
 
+## Coloca um corpo numa entrada da arena: fresta no teto (cai de cima)
+## ou buraco na parede (sai andando de uma plataforma da borda).
+func _place_at_entry(b: Dictionary, entry: Dictionary) -> void:
+	if String(entry.kind) == "wall":
+		var left := String(entry.side) == "left"
+		b.x = 0.0 if left else width - b.w
+		b.y = float(entry.floor_y) - b.h
+		b.dir = 1 if left else -1
+	else:
+		b.x = fposmod(float(entry.x) - b.w * 0.5, width)
+		b.y = -b.h - 0.2
+		b.dir = int(entry.dir)
+	b.vx = 0.0
+	b.vy = 0.0
+	b.on_ground = false
+	_add_fx("dust", float(entry.get("x", 0.5 if String(entry.get("side", "")) == "left" else width - 0.5)),
+		0.1 if String(entry.kind) != "wall" else float(entry.floor_y) - 0.5)
+
+
+func _random_entry() -> Dictionary:
+	var entries: Array = arena.entries
+	return entries[rng.randi_range(0, entries.size() - 1)]
+
+
+## Se o corpo está andando sobre um ralo, devolve true.
+func _over_drain(b: Dictionary) -> bool:
+	if not b.on_ground:
+		return false
+	var feet := int(round(b.y + b.h))
+	var cx: float = fposmod(b.x + b.w * 0.5, width)
+	for d in arena.drains:
+		if int(d[1]) == feet and cx >= float(d[0]) + 0.3 and cx <= float(d[0]) + 0.7:
+			return true
+	return false
+
+
 func _spawn_pest(kind: String) -> void:
 	var k: Dictionary = rules.pests[kind]
-	var exits: Array = arena.exits
-	var ex: Dictionary = exits[rng.randi_range(0, exits.size() - 1)]
 	var w := float(k.width)
 	var h := float(k.height)
-	var x := float(ex.x)
-	if int(ex.dir) < 0:
-		x -= w
 	var p := {
 		"id": next_id, "kind": kind,
-		"x": fposmod(x, width), "y": float(ex.floor_y) - h, "w": w, "h": h,
+		"x": 0.0, "y": 0.0, "w": w, "h": h,
 		"vx": 0.0, "vy": 0.0, "on_ground": false,
-		"dir": int(ex.dir),
+		"dir": 1,
 		"speed": horde_speed * float(k.speed_mult),
 		"hits": int(k.hits),
 		"state": "walk", "timer": 0.0,
 		"hop_timer": float(k.get("hop_interval", 0.0)),
-		"angry": false, "last": false, "pipe_dir": 0,
+		"angry": false, "last": false,
 	}
+	_place_at_entry(p, _random_entry())
 	next_id += 1
 	pests.append(p)
 	events.append({"type": "spawn", "kind": kind})
@@ -346,7 +378,6 @@ func _hit_pest(p: Dictionary, from_bumbo: bool) -> void:
 
 func _update_pests() -> void:
 	var g := float(rules.gravity)
-	var floor_y := float(arena.pipe_floor_y)
 	for p in pests:
 		match p.state:
 			"walk":
@@ -357,15 +388,11 @@ func _update_pests() -> void:
 					if p.hop_timer <= 0.0:
 						p.vy = -float(k.hop_speed)
 						p.hop_timer = float(k.hop_interval)
-				# Entrar no ralo/bueiro dos cantos do chão.
-				var entering := false
-				if p.on_ground and absf(p.y + p.h - floor_y) < 0.05:
-					var nx: float = p.x + p.vx * DT
-					entering = (p.dir < 0 and nx < 0.0) or (p.dir > 0 and nx + p.w > width)
-				if entering:
+				# Passou por cima de um ralo: entra nele.
+				if _over_drain(p):
 					p.state = "pipe"
 					p.timer = float(rules.pipe_time)
-					p.pipe_dir = p.dir
+					_add_fx("dust", p.x + p.w * 0.5, p.y + p.h - 0.1)
 				else:
 					p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
 					_move_body(p, true)
@@ -380,22 +407,17 @@ func _update_pests() -> void:
 				if p.timer <= 0.0:
 					p.state = "walk"
 					p.hits = int(rules.pests[p.kind].hits)
+					# Levanta nervosa: mais rápida e com cara de brava.
 					p.speed *= float(rules.recover_speed_mult)
+					p.angry = true
 					p.vy = -5.0
 					events.append({"type": "recover"})
+					events.append({"type": "angry"})
 			"pipe":
 				p.timer -= DT
 				if p.timer <= 0.0:
-					# Reaparece na saída de cima do mesmo lado, andando para dentro.
-					var exits: Array = arena.exits
-					var ex: Dictionary = exits[0]
-					for e in exits:
-						if int(e.dir) == -int(p.pipe_dir):
-							ex = e
-					p.dir = int(ex.dir)
-					p.x = fposmod(float(ex.x) - (p.w if p.dir < 0 else 0.0), width)
-					p.y = float(ex.floor_y) - p.h
-					p.vy = 0.0
+					# Volta por uma das entradas da arena.
+					_place_at_entry(p, _random_entry())
 					p.state = "walk"
 			"kicked":
 				p.vy = minf(p.vy + g * DT, 30.0)
@@ -525,6 +547,7 @@ func _update_horde() -> void:
 	var active := pests.filter(func(p): return p.state != "kicked")
 	if active.size() == 1 and not active[0].last:
 		active[0].last = true
+		active[0].angry = true
 		active[0].speed *= float(rules.last_pest_speed_mult)
 	if pests.is_empty():
 		intermission = float(rules.intermission_time)
@@ -544,27 +567,21 @@ func _update_poisons() -> void:
 		poison_timer -= DT
 		if poison_timer <= 0.0:
 			poison_timer = rng.randf_range(float(pr.interval[0]), float(pr.interval[1]))
-			var exits: Array = arena.exits
-			var ex: Dictionary = exits[rng.randi_range(0, exits.size() - 1)]
-			var w := float(pr.width)
-			var h := float(pr.height)
-			poisons.append({
-				"id": next_id, "x": fposmod(float(ex.x) - (w if int(ex.dir) < 0 else 0.0), width),
-				"y": float(ex.floor_y) - h, "w": w, "h": h, "vx": 0.0, "vy": 0.0,
-				"dir": int(ex.dir), "on_ground": false, "gone": false,
-			})
+			var it := {
+				"id": next_id, "x": 0.0, "y": 0.0, "w": float(pr.width), "h": float(pr.height),
+				"vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": false, "gone": false,
+			}
+			_place_at_entry(it, _random_entry())
+			poisons.append(it)
 			next_id += 1
 			events.append({"type": "poison_spawn"})
 	var g := float(rules.gravity)
-	var floor_y := float(arena.pipe_floor_y)
 	for it in poisons:
 		it.vx = it.dir * float(pr.speed)
-		# No chão, sai pelo bueiro e some.
-		if it.on_ground and absf(it.y + it.h - floor_y) < 0.05:
-			var nx: float = it.x + it.vx * DT
-			if (it.dir < 0 and nx < 0.0) or (it.dir > 0 and nx + it.w > width):
-				it.gone = true
-				continue
+		# Some ao passar por um ralo.
+		if _over_drain(it):
+			it.gone = true
+			continue
 		it.vy = minf(it.vy + g * DT, float(rules.max_fall_speed))
 		_move_body(it, false)
 	if player.alive:

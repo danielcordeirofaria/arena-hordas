@@ -8,21 +8,149 @@
   "panel_text": "#ffffff",
   "panel_accent": "#ffcf4a",
   "backdrops": {
-    "kitchen": { "wall": "#fff0d4", "stripe": "#ffe3b3", "wainscot": "#c4ebe4", "wainscot_line": "#a3d8cf", "decor": "window" },
-    "pantry": { "wall": "#eef7dc", "stripe": "#e0eec6", "wainscot": "#f6dcaa", "wainscot_line": "#e8c68a", "decor": "jars" },
-    "basement": { "wall": "#e3dcef", "stripe": "#d5cbe6", "wainscot": "#c3b6dc", "wainscot_line": "#ab9dcb", "decor": "bricks" }
+    "kitchen": {
+      "wall": "#fff0d4",
+      "stripe": "#ffe3b3",
+      "wainscot": "#c4ebe4",
+      "wainscot_line": "#a3d8cf",
+      "decor": "window"
+    },
+    "pantry": {
+      "wall": "#eef7dc",
+      "stripe": "#e0eec6",
+      "wainscot": "#f6dcaa",
+      "wainscot_line": "#e8c68a",
+      "decor": "jars",
+      "shelf": {
+        "top": "#f3dca8",
+        "body": "#d9b071",
+        "shade": "#a9824a",
+        "grain": "#c09a5d",
+        "bracket": "#7c6a55"
+      },
+      "floor": {
+        "a": "#c89463",
+        "b": "#b8844f",
+        "edge": "#8f6236"
+      }
+    },
+    "basement": {
+      "wall": "#e3dcef",
+      "stripe": "#d5cbe6",
+      "wainscot": "#c3b6dc",
+      "wainscot_line": "#ab9dcb",
+      "decor": "bricks",
+      "shelf": {
+        "top": "#b9c6d6",
+        "body": "#8494aa",
+        "shade": "#5d6b80",
+        "grain": "#9fb0c4",
+        "bracket": "#4b5566"
+      },
+      "floor": {
+        "a": "#9b9aa6",
+        "b": "#8d8c99",
+        "edge": "#6c6b78"
+      }
+    }
   },
-  "shelf": { "top": "#ffd29e", "body": "#e09a5f", "shade": "#b96f3a", "grain": "#c98249", "bracket": "#8d93a3" },
-  "floor": { "a": "#fffaf0", "b": "#ff9f8f", "edge": "#d9705f" },
-  "pipe": { "body": "#9fb0c2", "light": "#d3dde8", "dark": "#36404d" },
-  "bumbo": { "body": "#6272ff", "dark": "#3340b8", "cone": "#ffd84a", "light": "#a8f3ff" },
-  "player": { "name": "Zeca", "overall": "#ff8a2a", "shirt": "#ffffff", "cap": "#2a6fdb", "skin": "#ffd2a6", "hair": "#6b3b22", "tank": "#9aa7b4", "nozzle": "#45c46b" },
+  "shelf": {
+    "top": "#ffd29e",
+    "body": "#e09a5f",
+    "shade": "#b96f3a",
+    "grain": "#c98249",
+    "bracket": "#8d93a3"
+  },
+  "floor": {
+    "a": "#fffaf0",
+    "b": "#ff9f8f",
+    "edge": "#d9705f"
+  },
+  "pipe": {
+    "body": "#9fb0c2",
+    "light": "#d3dde8",
+    "dark": "#36404d"
+  },
+  "bumbo": {
+    "body": "#6272ff",
+    "dark": "#3340b8",
+    "cone": "#ffd84a",
+    "light": "#a8f3ff"
+  },
+  "player": {
+    "name": "Zeca",
+    "overall": "#ff8a2a",
+    "shirt": "#ffffff",
+    "cap": "#2a6fdb",
+    "skin": "#ffd2a6",
+    "hair": "#6b3b22",
+    "tank": "#9aa7b4",
+    "nozzle": "#45c46b"
+  },
   "pests": {
-    "walker": { "name": "Barata", "body": "#9a5631", "belly": "#e0a274", "shine": "#d48a5c" },
-    "hopper": { "name": "Pulga", "body": "#8466e8", "belly": "#c9b8ff", "shine": "#b3a0ff" },
-    "armored": { "name": "Besouro", "body": "#35b07a", "belly": "#2a6e52", "shine": "#9ff0c8", "angry": "#ff6a3d" }
+    "walker": {
+      "name": "Barata",
+      "body": "#9a5631",
+      "belly": "#e0a274",
+      "shine": "#d48a5c",
+      "variants": [
+        {
+          "name": "Barata marrom",
+          "body": "#9a5631",
+          "belly": "#e0a274",
+          "shine": "#d48a5c",
+          "mark": "stripes"
+        },
+        {
+          "name": "Barata cascuda",
+          "body": "#4a3328",
+          "belly": "#a07a5c",
+          "shine": "#8a6a55",
+          "mark": "none"
+        },
+        {
+          "name": "Barata francesinha",
+          "body": "#c9843a",
+          "belly": "#f2c98a",
+          "shine": "#f0b066",
+          "mark": "stripes"
+        },
+        {
+          "name": "Barata pintada",
+          "body": "#7a4a6b",
+          "belly": "#d59ac0",
+          "shine": "#c07aa8",
+          "mark": "spots"
+        },
+        {
+          "name": "Barata de bigode",
+          "body": "#86502e",
+          "belly": "#d9a074",
+          "shine": "#c98a5c",
+          "mark": "mustache"
+        }
+      ]
+    },
+    "hopper": {
+      "name": "Pulga",
+      "body": "#8466e8",
+      "belly": "#c9b8ff",
+      "shine": "#b3a0ff"
+    },
+    "armored": {
+      "name": "Besouro",
+      "body": "#2fa06e",
+      "belly": "#1d5a42",
+      "shine": "#b8ffe0",
+      "angry": "#e0573a",
+      "horn": "#f2d36b"
+    }
   },
-  "poison": { "bottle": "#7ee04a", "cap": "#ff5fa2", "label": "#ffffff" },
+  "poison": {
+    "bottle": "#7ee04a",
+    "cap": "#ff5fa2",
+    "label": "#ffffff"
+  },
   "last_pest": "#ff3b3b",
   "sounds": {
     "jump": "res://audio/pulo.wav",
@@ -39,5 +167,6 @@
     "continue": "res://audio/continua.wav",
     "music": "res://audio/musica.wav"
   },
-  "sprites": {}
+  "sprites": {},
+  "nervous": "#ff4a3d"
 }
