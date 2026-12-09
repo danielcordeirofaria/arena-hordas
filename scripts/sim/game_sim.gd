@@ -377,7 +377,8 @@ func _spawn_pest(kind: String) -> void:
 		"state": "walk", "timer": 0.0,
 		"hop_timer": float(k.get("hop_interval", 0.0)),
 		"angry": false, "last": false,
-		"cooldown": 0.0, "rolled_over": [],
+		"cooldown": 0.0, "rolled_over": [], "level": 0,
+		"base_speed": horde_speed * float(k.speed_mult),
 	}
 	_place_at_entry(p, _random_entry())
 	next_id += 1
@@ -422,7 +423,10 @@ func _update_pests() -> void:
 							p.on_ground = false
 							p.hop_timer = maxf(float(k.hop_min_interval), float(k.hop_interval) / sqrt(p.speed))
 					if not p.on_ground:
-						p.vx = p.dir * float(k.hop_forward) * sqrt(p.speed)
+						# Cada pulo avança um número fixo de casas: 2 calma, 3 nervosa, 4 muito nervosa.
+						var dist: float = float(k.hop_tiles[mini(int(p.level), k.hop_tiles.size() - 1)])
+						var air := 2.0 * float(k.hop_speed) / g - DT
+						p.vx = p.dir * dist / air
 				else:
 					p.vx = p.dir * p.speed
 				# Passou por cima de um ralo: entra nele.
@@ -495,8 +499,19 @@ func _update_pests() -> void:
 ## Levanta (praga virada ou tatuzinho que era bola): volta andando,
 ## um nível mais nervosa e mais rápida.
 func _recover(p: Dictionary) -> void:
+	var k: Dictionary = rules.pests[p.kind]
 	p.state = "walk"
-	p.hits = int(rules.pests[p.kind].hits)
+	p.hits = int(k.hits)
+	p.level = int(p.level) + 1
+	if k.has("hop_tiles") and int(p.level) >= k.hop_tiles.size():
+		# A pulga passou do nível mais nervoso: volta ao normal.
+		p.level = 0
+		p.speed = p.base_speed
+		p.angry = false
+		p.vy = -5.0
+		p.cooldown = 0.3
+		events.append({"type": "recover"})
+		return
 	p.speed *= float(rules.recover_speed_mult)
 	p.angry = true
 	p.vy = -5.0

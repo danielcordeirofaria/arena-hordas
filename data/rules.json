@@ -73,7 +73,12 @@
       "hop_interval": 1.0,
       "hop_speed": 10.5,
       "hop_min_interval": 0.45,
-      "hop_forward": 3.6
+      "hop_tiles": [
+        2,
+        3,
+        4
+      ],
+      "_comment": "Pulga nao anda: cada pulo avanca hop_tiles[nivel] casas (calma, nervosa, muito nervosa); depois do ultimo nivel volta ao normal."
     },
     "armored": {
       "width": 0.95,

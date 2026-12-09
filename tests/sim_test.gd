@@ -317,7 +317,32 @@ func _init() -> void:
 			hops += 1
 		was_ground = flea.on_ground
 	var moved := fposmod(flea.x - x_start, 16.0)
-	check(still_ticks > 40 and hops >= 2 and moved > 2.0, "parada %d quadros, %d pulos, avançou %.1f" % [still_ticks, hops, moved])
+	check(still_ticks > 40 and hops >= 2, "parada %d quadros entre %d pulos" % [still_ticks, hops])
+	for lvl in range(4):
+		sim = new_sim()
+		sim.intermission = 999.0
+		sim.player.alive = false
+		sim.player.respawn = 1e9
+		var fz := place_pest(sim, "hopper", 4.0, 11.0, 1)
+		for n in range(lvl):
+			sim._recover(fz)
+		fz.state = "walk"
+		fz.vy = 0.0
+		fz.on_ground = true
+		fz.y = 11.0 - fz.h
+		fz.hop_timer = 0.01
+		var x0f: float = fz.x
+		var left_ground := false
+		for t2 in range(90):
+			sim.step({})
+			if not fz.on_ground:
+				left_ground = true
+			if left_ground and fz.on_ground:
+				break
+		var expect: float = [2.0, 3.0, 4.0, 2.0][lvl]
+		var got := fposmod(fz.x - x0f, 16.0)
+		check(absf(got - expect) < 0.25, "nível %d: pulo de %.2f casas (esperado %d)" % [lvl, got, int(expect)])
+	check(not sim.pests.back().angry, "depois do nível mais nervoso volta ao normal")
 
 	print("Tatuzinho-bola")
 	sim = new_sim()

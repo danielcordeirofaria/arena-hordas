@@ -19,7 +19,7 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
 - O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos por horda; ele recarrega no início de cada horda.
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
-- Pragas: **Barata** (comprida, antenas longas; anda reto, hordas 1+; vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda: fica parada e avança só pulando, hordas 3+) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo, hordas 5+).
+- Pragas: **Barata** (comprida, antenas longas; anda reto, hordas 1+; vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda, só pula: cada pulo avança 2 casas, 3 quando nervosa e 4 quando muito nervosa; depois disso volta ao normal, hordas 3+) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo, hordas 5+).
 - **Tatuzinho-bola** (cinza, de gomos, hordas 3+): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o Zeca está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e vale moeda. De lado, andando, ele machuca.
 - Bater por baixo de uma praga virada faz ela levantar, um nível mais nervosa. Praga que cai de uma plataforma segue na mesma direção; só vira se encostar em algo.
 - **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
