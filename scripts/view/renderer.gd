@@ -139,6 +139,7 @@ func draw_static(canvas: CanvasItem, sim: GameSim, view: Dictionary) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, vp), c("panel"))
 	_draw_backdrop(sim, origin, ts)
 	_draw_tiles(sim, origin, ts, bumped_cells(sim), false)
+	_draw_openings(sim, origin, ts)
 
 
 ## Tudo o que se mexe, por cima da textura do cenário fixo.
@@ -176,7 +177,6 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	ci.draw_rect(Rect2(origin.x + aw, 0, vp.x - origin.x - aw, vp.y), panel)
 	ci.draw_rect(Rect2(0, origin.y + ah, vp.x, vp.y - origin.y - ah), panel)
 	ci.draw_rect(Rect2(0, 0, vp.x, origin.y), panel)
-	_draw_pipes(sim, origin, ts)
 	_draw_hud(sim, view)
 
 
@@ -279,8 +279,10 @@ func _draw_shadows(sim: GameSim, origin: Vector2, ts: float) -> void:
 func _draw_tiles(sim: GameSim, origin: Vector2, ts: float, cells: Dictionary, only_listed: bool) -> void:
 	if only_listed and cells.is_empty():
 		return
-	var sh: Dictionary = theme.shelf
-	var fl: Dictionary = theme.floor
+	var bd: Dictionary = theme.backdrops.get(String(sim.arena.get("backdrop", "")), {})
+	var sh: Dictionary = bd.get("shelf", theme.shelf)
+	var fl: Dictionary = bd.get("floor", theme.floor)
+	var shelf_key := String(sim.arena.get("backdrop", ""))
 	var outline := c("outline")
 	for r in range(sim.height):
 		for col in range(sim.width):
@@ -310,7 +312,7 @@ func _draw_tiles(sim: GameSim, origin: Vector2, ts: float, cells: Dictionary, on
 			var right_end := col == sim.width - 1 or sim.cell(col + 1, r) == "."
 			var top := pos.y + ts * 0.05
 			var body := Rect2(pos.x, top, ts, ts * 0.9)
-			var sb_key := "shelf%d%d" % [int(left_end), int(right_end)]
+			var sb_key := "shelf%s%d%d" % [shelf_key, int(left_end), int(right_end)]
 			if not boxes.has(sb_key):
 				boxes[sb_key] = _shelf_box(left_end, right_end, Color.html(sh.body), outline)
 			boxes[sb_key].draw(ci.get_canvas_item(), body)
@@ -375,27 +377,44 @@ func _draw_bumbo(sim: GameSim, pos: Vector2, ts: float, off: float) -> void:
 		ci.draw_circle(lp, ts * 0.045, Color.html(bm.light) if lit else Color.html(bm.dark).darkened(0.3))
 
 
-func _draw_pipes(sim: GameSim, origin: Vector2, ts: float) -> void:
-	var aw := sim.width * ts
-	var pp: Dictionary = theme.pipe
+## Frestas no teto e buracos na parede (entradas) e ralos (saídas).
+func _draw_openings(sim: GameSim, origin: Vector2, ts: float) -> void:
 	var outline := c("outline")
-	var ends: Array = []
-	for ex in sim.arena.exits:
-		ends.append([float(ex.floor_y), int(ex.dir) > 0])
-	ends.append([float(sim.arena.pipe_floor_y), true])
-	ends.append([float(sim.arena.pipe_floor_y), false])
-	for e in ends:
-		var y: float = origin.y + float(e[0]) * ts
-		var left: bool = e[1]
-		var x := origin.x - ts * 0.62 if left else origin.x + aw - ts * 0.08
-		var r := Rect2(x, y - ts * 1.2, ts * 0.7, ts * 1.2)
-		box(r, Color.html(pp.body), 10, outline, 3)
-		ci.draw_rect(Rect2(r.position.x + (8 if left else ts * 0.55), r.position.y + 8, 5, r.size.y - 16), Color.html(pp.light))
-		var hole := Rect2(r.position.x + (ts * 0.34 if left else ts * 0.06), r.position.y + ts * 0.14, ts * 0.3, ts * 0.92)
-		box(hole, Color.html(pp.dark), 8)
-		for i in range(4):
-			var gy := hole.position.y + hole.size.y * (0.2 + 0.2 * i)
-			ci.draw_line(Vector2(hole.position.x + 2, gy), Vector2(hole.end.x - 2, gy), Color.html(pp.body).darkened(0.2), 3)
+	var dark := Color.html(theme.pipe.dark)
+	var metal := Color.html(theme.pipe.body)
+	for e in sim.arena.entries:
+		if String(e.kind) == "wall":
+			var left := String(e.side) == "left"
+			var base := origin + Vector2(0.0 if left else sim.width, float(e.floor_y)) * ts
+			var dir := 1.0 if left else -1.0
+			var pts := PackedVector2Array()
+			for i in range(13):
+				var a := PI * i / 12.0
+				pts.append(base + Vector2(dir * sin(a) * ts * 0.7, -ts * 0.55 + cos(a) * ts * 0.5 - ts * 0.45))
+			pts.append(base)
+			ci.draw_colored_polygon(pts, outline)
+			# Tijolinhos soltos em volta.
+			for k in range(3):
+				var bp := base + Vector2(dir * ts * (0.75 + 0.1 * k), -ts * (0.3 + 0.35 * k))
+				ci.draw_rect(Rect2(bp - Vector2(ts * 0.12, ts * 0.07), Vector2(ts * 0.24, ts * 0.14)), metal.darkened(0.1))
+		else:
+			var cx: float = origin.x + float(e.x) * ts
+			var y := origin.y
+			var crack := PackedVector2Array([
+				Vector2(cx - ts * 0.6, y), Vector2(cx + ts * 0.6, y), Vector2(cx + ts * 0.42, y + ts * 0.22),
+				Vector2(cx + ts * 0.15, y + ts * 0.3), Vector2(cx - ts * 0.05, y + ts * 0.42),
+				Vector2(cx - ts * 0.25, y + ts * 0.28), Vector2(cx - ts * 0.5, y + ts * 0.2)])
+			ci.draw_colored_polygon(crack, outline)
+			ci.draw_line(Vector2(cx + ts * 0.42, y + ts * 0.22), Vector2(cx + ts * 0.7, y + ts * 0.5), outline, 2)
+			ci.draw_line(Vector2(cx - ts * 0.5, y + ts * 0.2), Vector2(cx - ts * 0.8, y + ts * 0.35), outline, 2)
+	for d in sim.arena.drains:
+		var pos := origin + Vector2(float(d[0]), float(d[1])) * ts
+		var r := Rect2(pos + Vector2(ts * 0.12, -ts * 0.05), Vector2(ts * 0.76, ts * 0.22))
+		box(r.grow(3), outline, 6)
+		box(r, dark, 5)
+		for k in range(4):
+			var x := r.position.x + r.size.x * (0.2 + 0.2 * k)
+			ci.draw_line(Vector2(x, r.position.y + 2), Vector2(x, r.end.y - 2), metal, 3)
 
 
 # ---------------------------------------------------------------- personagens
@@ -498,6 +517,11 @@ func _draw_fx(sim: GameSim, origin: Vector2, ts: float) -> void:
 				var rad := ts * (0.4 if i % 2 == 0 else 0.18) * (1.0 - k * 0.6)
 				star.append(pos + Vector2(cos(a), sin(a)) * rad)
 			ci.draw_colored_polygon(star, Color(1, 1, 1, alpha))
+		elif f.kind == "dust":
+			for i in range(5):
+				var a := TAU * i / 5.0
+				var dp := pos + Vector2(cos(a), sin(a) * 0.5) * ts * (0.15 + 0.5 * k)
+				ci.draw_circle(dp, ts * 0.16 * (1.0 - k * 0.5), Color(0.85, 0.8, 0.75, alpha * 0.8))
 		else:
 			var p := pos - Vector2(100, ts * 1.1 * k)
 			var col := Color(1, 0.85, 0.3, alpha)

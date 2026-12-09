@@ -25,7 +25,36 @@ func load_arenas() -> Array:
 	return list
 
 
+## Arena fixa só para os testes de mecânica, para não depender dos layouts do jogo.
+func test_arena() -> Dictionary:
+	return {
+		"name": "Teste", "backdrop": "kitchen",
+		"tiles": [
+			"................",
+			"................",
+			"######....######",
+			"................",
+			"................",
+			"....########....",
+			"................",
+			"................",
+			"####...BB...####",
+			"................",
+			"................",
+			"################",
+		],
+		"player_start": [7.6, 10.05], "respawn": [7.6, -1.0],
+		"entries": [{"kind": "wall", "side": "left", "floor_y": 2.0}, {"kind": "ceiling", "x": 13.0, "dir": -1}],
+		"drains": [[2, 11]],
+	}
+
+
 func new_sim(seed_value := 1) -> GameSim:
+	return GameSim.new(load_json("res://data/rules.json"), load_json("res://data/hordes.json"),
+		[test_arena(), test_arena(), test_arena()], seed_value)
+
+
+func real_sim(seed_value := 1) -> GameSim:
 	return GameSim.new(load_json("res://data/rules.json"), load_json("res://data/hordes.json"),
 		load_arenas(), seed_value)
 
@@ -140,16 +169,29 @@ func _init() -> void:
 	idle(sim, 150)
 	check(w.dir == -1 and w.x + w.w < fp.x + 0.3, "praga virada também é obstáculo")
 
-	print("Praga que entra no bueiro volta por cima")
+	print("Praga que passa pelo ralo some e volta por uma entrada")
 	sim = new_sim()
 	sim.intermission = 999.0
-	sim.player.x = 8.0
+	sim.player.x = 12.0
 	idle(sim, 10)
-	p = place_pest(sim, "walker", 0.3, 11.0, -1)
-	idle(sim, 30)
-	check(p.state == "pipe", "entrou no bueiro")
+	p = place_pest(sim, "walker", 0.6, 11.0, 1)
+	idle(sim, 120)
+	check(p.state == "pipe", "entrou no ralo (estado=%s)" % p.state)
 	idle(sim, 100)
-	check(p.state == "walk" and p.y < 2.0 and p.dir == 1, "saiu no alto à esquerda (y=%.1f)" % p.y)
+	check(p.state == "walk" and p.y < 7.5, "voltou por uma entrada (y=%.1f)" % p.y)
+
+	print("Pragas nascem nas entradas da arena")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 5)
+	for i in range(20):
+		sim._spawn_pest("walker")
+	var ok := true
+	for q in sim.pests:
+		var at_wall: bool = q.x == 0.0 or is_equal_approx(q.x + q.w, 16.0)
+		if not (q.y < 0.0 or at_wall):
+			ok = false
+	check(ok, "todas no teto ou na parede")
 
 	print("Correr: segurar com corrida anda mais rápido")
 	sim = new_sim()
@@ -175,7 +217,7 @@ func _init() -> void:
 	check(sim.horde == 2 and sim.bumbo_uses == 3, "horda 2 com Bumbo cheio (%d)" % sim.bumbo_uses)
 
 	print("Arena muda a cada 3 hordas")
-	sim = new_sim()
+	sim = real_sim()
 	check(sim.arena_for_horde(1) == 0 and sim.arena_for_horde(3) == 0, "hordas 1-3 na 1ª arena")
 	check(sim.arena_for_horde(4) == 1 and sim.arena_for_horde(7) == 2 and sim.arena_for_horde(10) == 0, "4-6 na 2ª, 7-9 na 3ª, 10 volta")
 	sim.horde = 3
@@ -264,6 +306,27 @@ func _init() -> void:
 	var s1 := run_bot(42)
 	var s2 := run_bot(42)
 	check(s1 == s2, "partidas idênticas (%s)" % s1)
+
+	print("Cada arena do jogo roda com pragas entrando e saindo")
+	for i in range(3):
+		sim = real_sim(5 + i)
+		sim._set_arena(i)
+		sim.intermission = 0.0
+		sim.horde = 6
+		sim.horde_speed = 1.8
+		sim.spawn_queue = ["walker", "hopper", "armored", "walker", "hopper", "armored"]
+		sim.spawn_interval = 1.0
+		sim.player.alive = false
+		sim.player.respawn = 1e9
+		var drained := 0
+		for t in range(60 * 60):
+			sim.step({})
+			for e in sim.events:
+				pass
+			for q in sim.pests:
+				if q.state == "pipe" and q.timer > float(sim.rules.pipe_time) - 0.02:
+					drained += 1
+		check(sim.pests.size() == 6 and drained > 0, "%s: 6 pragas na arena, %d passagens por ralos em 1 min" % [sim.arena.name, drained])
 
 	print("Partida longa com jogador automático, sem erros")
 	print("  ", run_bot(7, 60 * 60 * 6))
