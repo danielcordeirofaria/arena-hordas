@@ -5,6 +5,13 @@ extends Node2D
 const ARENA_DIR := "res://data/arenas/"
 const THEME_PATH := "res://data/themes/dedetizacao.json"
 const RECORD_PATH := "user://recorde.json"
+const SETTINGS_PATH := "user://ajustes.json"
+## Evento da simulação -> som do tema.
+const EVENT_SOUNDS := {
+	"jump": "jump", "bump": "bump", "flip": "flip", "angry": "angry", "kick": "kick",
+	"hurt": "hurt", "poison": "poison", "poison_reward": "life", "bonus": "life",
+	"bumbo": "bumbo", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
+}
 const ARENA_WIDTH_PX := 960.0
 ## Tempo máximo entre soltar e tocar de novo a mesma seta para correr (quadros).
 const DOUBLE_TAP_TICKS := 18
@@ -26,6 +33,10 @@ var touches := {}
 var static_vp: SubViewport
 var static_node: Node2D
 var static_key := ""
+var sounds := {}
+var sfx_players: Array = []
+var music_player: AudioStreamPlayer
+var muted := false
 var prev_jump := false
 var input_tick := 0
 ## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
@@ -59,7 +70,64 @@ func _ready() -> void:
 	static_vp.add_child(static_node)
 	static_node.draw.connect(func(): renderer.draw_static(static_node, sim, _view()))
 	_load_record()
+	_setup_audio(load_json(THEME_PATH))
 	start_game()
+
+
+# ---------------------------------------------------------------- som
+
+func _setup_audio(theme: Dictionary) -> void:
+	var map: Dictionary = theme.get("sounds", {})
+	for key in map:
+		var stream = load(String(map[key]))
+		if stream is AudioStream:
+			sounds[key] = stream
+	for i in range(8):
+		var pl := AudioStreamPlayer.new()
+		add_child(pl)
+		sfx_players.append(pl)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -8.0
+	add_child(music_player)
+	if sounds.has("music"):
+		music_player.stream = sounds["music"]
+		music_player.finished.connect(music_player.play)
+	if FileAccess.file_exists(SETTINGS_PATH):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+		if typeof(data) == TYPE_DICTIONARY:
+			muted = bool(data.get("muted", false))
+	_apply_mute()
+
+
+func _apply_mute() -> void:
+	AudioServer.set_bus_mute(0, muted)
+
+
+func _toggle_mute() -> void:
+	muted = not muted
+	_apply_mute()
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"muted": muted}))
+
+
+func play_sound(key: String) -> void:
+	if not sounds.has(key):
+		return
+	for pl in sfx_players:
+		if not pl.playing:
+			pl.stream = sounds[key]
+			pl.play()
+			return
+	sfx_players[0].stream = sounds[key]
+	sfx_players[0].play()
+
+
+func _play_events() -> void:
+	for e in sim.events:
+		var key: String = EVENT_SOUNDS.get(e.type, "")
+		if key != "":
+			play_sound(key)
 
 
 func start_game() -> void:
@@ -88,12 +156,16 @@ func _physics_process(delta: float) -> void:
 			if ad_left <= 0.0:
 				# Anúncio simulado terminou: volta com 1 vida.
 				sim.continue_run()
+				_play_events()
 				touches.clear()
 		if final_over:
 			over_time += delta
 	else:
 		var input := _read_input()
 		sim.step(input)
+		_play_events()
+	if not music_player.playing and music_player.stream and not sim.game_over:
+		music_player.play()
 	_refresh_static()
 	queue_redraw()
 
@@ -164,6 +236,7 @@ func _view() -> Dictionary:
 		"size": vp, "tile": tile, "origin": origin, "buttons": buttons,
 		"record": record, "new_record": new_record, "can_restart": over_time > 1.0,
 		"phase": _phase(), "ad_left": ad_left,
+		"mute_rect": Rect2(10, 10, 52, 52), "muted": muted,
 		"watch_rect": Rect2(mid + Vector2(-270, 50), Vector2(300, 80)),
 		"skip_rect": Rect2(mid + Vector2(50, 50), Vector2(220, 80)),
 	}
@@ -183,6 +256,9 @@ func _zone(pos: Vector2) -> String:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			if Rect2(0, 0, 80, 80).has_point(event.position):
+				_toggle_mute()
+				return
 			if offer:
 				var v := _view()
 				if v.watch_rect.grow(10).has_point(event.position):
@@ -200,7 +276,9 @@ func _input(event: InputEvent) -> void:
 		if touches.has(event.index):
 			touches[event.index] = _zone(event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if offer:
+		if event.physical_keycode == KEY_M:
+			_toggle_mute()
+		elif offer:
 			if event.physical_keycode == KEY_ENTER:
 				_watch_ad()
 			elif event.physical_keycode == KEY_ESCAPE:

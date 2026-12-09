@@ -40,6 +40,8 @@ var next_id := 1
 var poisons: Array = []
 var poison_timer := 0.0
 var poison_count := 0
+## Efeitos visuais curtos (estrela do chute, texto de moedas). Só enfeite, não muda regra.
+var fx: Array = []
 ## Já usou o anúncio que dá uma vida nesta partida.
 var continued := false
 
@@ -88,6 +90,9 @@ func step(input: Dictionary) -> void:
 	for b in bumps:
 		b.t -= DT
 	bumps = bumps.filter(func(b): return b.t > 0.0)
+	for f in fx:
+		f.t += DT
+	fx = fx.filter(func(f): return f.t < f.life)
 
 	_update_player(input)
 	_update_pests()
@@ -206,18 +211,26 @@ func _reset_player(pos: Array) -> void:
 		"vx": 0.0, "vy": 0.0, "on_ground": false,
 		"facing": 1, "alive": true, "respawn": 0.0,
 		"invulnerable": 0.0, "coyote": 0.0, "buffer": 0.0,
-		"moving": false, "running": false,
+		"moving": false, "running": false, "dying": false,
 	}
 
 
 func _update_player(input: Dictionary) -> void:
 	var pr: Dictionary = rules.player
 	if not player.alive:
+		# Animação de morte: pula, gira e cai para fora da tela.
+		if player.dying:
+			player.vy = minf(player.vy + float(rules.gravity) * 0.6 * DT, 30.0)
+			player.y += player.vy * DT
 		player.respawn -= DT
-		if player.respawn <= 0.0 and not game_over:
-			_reset_player(arena.respawn)
-			player.invulnerable = float(rules.invulnerable_time)
-			events.append({"type": "respawn"})
+		if player.respawn <= 0.0:
+			if lives <= 0:
+				game_over = true
+				events.append({"type": "game_over"})
+			else:
+				_reset_player(arena.respawn)
+				player.invulnerable = float(rules.invulnerable_time)
+				events.append({"type": "respawn"})
 		return
 
 	player.invulnerable = maxf(0.0, player.invulnerable - DT)
@@ -276,13 +289,17 @@ func _bump(c: int, r: int) -> void:
 
 func _kill_player() -> void:
 	player.alive = false
+	player.dying = true
+	player.vx = 0.0
+	player.vy = -11.0
 	player.respawn = float(rules.respawn_delay)
-	lives -= 1
+	lives = maxi(lives - 1, 0)
+	_add_fx("star", player.x + player.w * 0.5, player.y + player.h * 0.5)
 	events.append({"type": "hurt"})
-	if lives <= 0:
-		lives = 0
-		game_over = true
-		events.append({"type": "game_over"})
+
+
+func _add_fx(kind: String, x: float, y: float, text := "", life := 0.6) -> void:
+	fx.append({"kind": kind, "x": x, "y": y, "t": 0.0, "life": life, "text": text})
 
 
 # ---------------------------------------------------------------- pragas
@@ -351,7 +368,10 @@ func _update_pests() -> void:
 					p.pipe_dir = p.dir
 				else:
 					p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
-					_move_body(p, false)
+					_move_body(p, true)
+					# Bateu de lado num obstáculo: vira para o outro lado.
+					if p.vx == 0.0:
+						p.dir = -p.dir
 			"flipped":
 				p.vx = 0.0
 				p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
@@ -382,19 +402,21 @@ func _update_pests() -> void:
 				p.x = fposmod(p.x + p.vx * DT, width)
 				p.y += p.vy * DT
 
-	# Duas pragas de pé que se encontram no mesmo piso viram para trás.
-	for i in range(pests.size()):
-		var a: Dictionary = pests[i]
-		if a.state != "walk" or not a.on_ground:
+	# Uma praga de pé não atravessa outra (de pé ou virada): ao encostar
+	# na que está à sua frente, vira para o outro lado.
+	for a in pests:
+		if a.state != "walk":
 			continue
-		for j in range(i + 1, pests.size()):
-			var b: Dictionary = pests[j]
-			if b.state != "walk" or not b.on_ground or absf(a.y + a.h - b.y - b.h) > 0.1:
+		for b in pests:
+			if b == a or (b.state != "walk" and b.state != "flipped"):
+				continue
+			var dy: float = (a.y + a.h * 0.5) - (b.y + b.h * 0.5)
+			if absf(dy) >= (a.h + b.h) * 0.4:
 				continue
 			var dx := wrap_dx(b.x + b.w * 0.5, a.x + a.w * 0.5)
-			if absf(dx) < (a.w + b.w) * 0.5 and a.dir != b.dir and signf(dx) == a.dir:
+			if absf(dx) < (a.w + b.w) * 0.5 and signf(dx) == a.dir:
 				a.dir = -a.dir
-				b.dir = -b.dir
+				events.append({"type": "turn"})
 
 	pests = pests.filter(func(p): return not (p.state == "kicked" and p.y > height + 1.0))
 
@@ -429,6 +451,8 @@ func _kick(p: Dictionary, dx: float) -> void:
 		combo = 1
 	combo_timer = float(rules.combo_window)
 	coins += combo
+	_add_fx("star", p.x + p.w * 0.5, p.y + p.h * 0.5)
+	_add_fx("text", p.x + p.w * 0.5, p.y - 0.2, "+%d" % combo, 0.9)
 	events.append({"type": "kick", "combo": combo})
 
 
@@ -559,6 +583,7 @@ func _update_poisons() -> void:
 func _collect_poison() -> void:
 	var pr: Dictionary = rules.poison
 	poison_count += 1
+	_add_fx("text", player.x + player.w * 0.5, player.y - 0.2, "%d/%d" % [poison_count, int(pr.collect)], 0.9)
 	events.append({"type": "poison", "count": poison_count})
 	if poison_count < int(pr.collect):
 		return
@@ -571,6 +596,7 @@ func _collect_poison() -> void:
 		events.append({"type": "poison_reward", "reward": "skip_horde"})
 	else:
 		lives = mini(lives + 1, int(rules.max_lives))
+		_add_fx("text", player.x + player.w * 0.5, player.y - 0.6, "+1 vida!", 1.2)
 		events.append({"type": "poison_reward", "reward": "life"})
 
 
@@ -588,6 +614,7 @@ func continue_run() -> void:
 	game_over = false
 	lives = int(rules["continue"].lives)
 	player.alive = false
+	player.dying = false
 	player.respawn = 0.3
 	events.append({"type": "continue"})
 

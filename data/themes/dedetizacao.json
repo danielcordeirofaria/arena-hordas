@@ -24,5 +24,20 @@
   },
   "poison": { "bottle": "#7ee04a", "cap": "#ff5fa2", "label": "#ffffff" },
   "last_pest": "#ff3b3b",
+  "sounds": {
+    "jump": "res://audio/pulo.wav",
+    "bump": "res://audio/batida.wav",
+    "flip": "res://audio/vira.wav",
+    "angry": "res://audio/bravo.wav",
+    "kick": "res://audio/chute.wav",
+    "hurt": "res://audio/dano.wav",
+    "poison": "res://audio/veneno.wav",
+    "life": "res://audio/vida.wav",
+    "bumbo": "res://audio/bumbo.wav",
+    "horde": "res://audio/horda.wav",
+    "game_over": "res://audio/fim.wav",
+    "continue": "res://audio/continua.wav",
+    "music": "res://audio/musica.wav"
+  },
   "sprites": {}
 }

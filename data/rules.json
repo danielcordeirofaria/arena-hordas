@@ -16,7 +16,7 @@
   "hitbox_scale": 0.8,
   "start_lives": 3,
   "max_lives": 5,
-  "respawn_delay": 1.0,
+  "respawn_delay": 1.6,
   "invulnerable_time": 2.0,
   "flip_time": 5.0,
   "flip_warning_time": 1.5,
