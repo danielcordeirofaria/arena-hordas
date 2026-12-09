@@ -1,5 +1,5 @@
 {
-  "_comment": "Tema = so aparencia. Cores dos desenhos vetoriais provisorios. Em 'sprites' da para apontar imagens (res://...) por papel (player, walker, hopper, armored, bumbo) e elas substituem o desenho.",
+  "_comment": "Tema = so aparencia. Cores do cenario, das prateleiras e da interface. Personagens e itens sao pixel art em art/ (tools/gen_pixel_art.py).",
   "name": "Dedetização",
   "outline": "#2b1d3a",
   "cheeks": "#ff8fa3",
@@ -186,6 +186,5 @@
     "continue": "res://audio/continua.wav",
     "music": "res://audio/musica.wav"
   },
-  "sprites": {},
   "nervous": "#ff4a3d"
 }

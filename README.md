@@ -30,6 +30,12 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
 - A última praga da horda fica vermelha e acelera.
 
+## Visual
+
+Pixel art original no estilo dos jogos de 16 bits. O jogo desenha numa tela pequena (a arena tem
+256x192 pixels, 16 px por tile) e o Godot amplia para a tela do aparelho sem suavizar. A versão
+anterior, com desenhos vetoriais, está no branch `arte-vetorial`.
+
 ## Organização
 
 Regras, arte e dados ficam separados para que um tema novo seja só troca de arte.
@@ -38,11 +44,12 @@ Regras, arte e dados ficam separados para que um tema novo seja só troca de art
 data/rules.json             física e regras (tiles e segundos), ajustáveis sem mexer no código
 data/hordes.json            quantidade, velocidade e tipos de praga por faixa de horda
 data/arenas/*.json          layouts 16x12 ('#' plataforma, 'B' Bumbo), entradas e ralos; a ordem fica em rules.json
-data/themes/dedetizacao.json cores e nomes do tema; "sprites" aceita imagens por papel
+data/themes/dedetizacao.json cores do cenário e da interface, por arena
 scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com seed (determinística)
-scripts/view/renderer.gd    desenho provisório a partir do tema
+scripts/view/renderer.gd    desenho em pixel art numa tela de 192 px de altura, ampliada sem suavizar
 scripts/game.gd             cena principal: toque/teclado, recorde, desenho
 tests/sim_test.gd           testes da simulação sem gráficos
+art/                        pixel art 16 bits (gerada por tools/gen_pixel_art.py, CC0)
 audio/                      efeitos e música (gerados por tools/gen_audio.py, CC0; ver CREDITOS.md)
 ```
 
