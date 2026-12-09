@@ -229,7 +229,7 @@ func _draw_backdrop(sim: GameSim, origin: Vector2) -> void:
 				var cx: float = wx - 4 if side == 0 else wx + 50
 				for k in range(5):
 					rect(cx + (k if side == 0 else 4 - k), wy0 - 3 + k * 5, 12 - k * 2, 5, Color.html("#ffc2cd"))
-			var clock := Vector2(ox + 216, oy + 40)
+			var clock := Vector2(ox + 180, oy + 58)
 			ci.draw_circle(clock, 7, ol)
 			ci.draw_circle(clock, 6, Color.WHITE)
 			var ang := sim.tick * 0.01

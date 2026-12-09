@@ -434,6 +434,15 @@ func _init() -> void:
 					bad.append(Vector2i(col, r))
 		check(bad.is_empty(), "%s %s" % [ar.name, bad])
 
+	print("Toda plataforma das arenas dá para alcançar subindo pelos dois lados")
+	for ar in load_arenas():
+		var missing := reach_problems(ar.tiles, float(load_json("res://data/rules.json").player.jump_height))
+		check(missing.is_empty(), "%s %s" % [ar.name, missing])
+	var old_kitchen := ["................", "................", "................", "..#####.........",
+		"..........####..", "................", "................", "#####....#####..",
+		"................", ".....BB.........", "................", "################"]
+	check(not reach_problems(old_kitchen, 4.4).is_empty(), "o teste acusa a cozinha antiga, que só subia por um lado")
+
 	print("Veneno: anda até o bueiro e some; 5 dão uma vida")
 	sim = new_sim()
 	idle(sim, 60 * 3)
@@ -489,15 +498,23 @@ func _init() -> void:
 			all_kinds = false
 	check(all_kinds, "horda 1 já tem barata, pulga, besouro e tatuzinho")
 	var growing := true
-	for hn in range(1, 10):
+	for hn in range(1, 16):
 		if sim.horde_plan(hn + 1).count <= sim.horde_plan(hn).count:
 			growing = false
-	check(growing, "da horda 1 à 10 cada horda tem mais pragas que a anterior")
-	var h1 := sim.horde_plan(1)
-	var h10 := sim.horde_plan(10)
-	var h30 := sim.horde_plan(30)
-	check(h1.speed < h10.speed and h1.interval > h10.interval, "horda 10 mais rápida e com entradas mais seguidas")
-	check(is_equal_approx(h30.speed, 2.6) and h30.count == h10.count and is_equal_approx(h30.interval, 1.8), "horda 30 no teto (%.1f, %d)" % [h30.speed, h30.count])
+	check(growing, "da horda 1 à 16 cada horda tem mais pragas que a anterior")
+	check(sim.horde_plan(40).count == 20, "quantidade para em 20 pragas")
+	var same_block := true
+	for hn in range(1, 10):
+		if sim.horde_plan(hn).speed != sim.horde_plan(1).speed or sim.horde_plan(hn).interval != sim.horde_plan(1).interval:
+			same_block = false
+	for hn in range(10, 20):
+		if sim.horde_plan(hn).speed != sim.horde_plan(10).speed:
+			same_block = false
+	check(same_block, "velocidade e intervalo iguais da horda 1 à 9 e da 10 à 19")
+	check(sim.horde_plan(10).speed > sim.horde_plan(9).speed and sim.horde_plan(20).speed > sim.horde_plan(19).speed
+		and sim.horde_plan(30).speed > sim.horde_plan(29).speed, "velocidade sobe nas hordas 10, 20 e 30")
+	check(sim.horde_plan(10).interval < sim.horde_plan(9).interval, "entradas mais seguidas a partir da horda 10")
+	check(is_equal_approx(sim.horde_plan(80).speed, 2.5) and is_equal_approx(sim.horde_plan(80).interval, 1.8), "teto de velocidade e intervalo")
 	sim = new_sim()
 	idle(sim, 60 * 3)
 	var queued := {}
@@ -557,3 +574,81 @@ func run_bot(seed_value: int, ticks := 60 * 60 * 2) -> String:
 		held -= 1
 		sim.step({"left": dir < 0, "right": dir > 0, "jump": held > 0, "jump_pressed": press})
 	return "horda=%d tempo=%s moedas=%d vidas=%d fim=%s" % [sim.horde, sim.time_text(), sim.coins, sim.lives, sim.game_over]
+
+
+## Trechos de plataforma ('#') por linha, como listas de colunas; quem encosta na
+## borda continua do outro lado (a arena dá a volta). O chão é a última linha inteira.
+func platform_segments(tiles: Array) -> Array:
+	var out := []
+	var w := String(tiles[0]).length()
+	for r in range(tiles.size() - 1):
+		var row := String(tiles[r])
+		var start := -1
+		for c in range(w):
+			if row[c] != "#":
+				start = c
+				break
+		if start < 0:
+			continue
+		var cur := []
+		for k in range(1, w + 1):
+			var c := (start + k) % w
+			if row[c] == "#":
+				cur.append(c)
+			elif not cur.is_empty():
+				out.append({"r": r, "cols": cur})
+				cur = []
+		if not cur.is_empty():
+			out.append({"r": r, "cols": cur})
+	return out
+
+
+## Para cada plataforma, procura uma subida pela esquerda e outra pela direita a partir
+## do chão: de um piso alcançável até 4 linhas abaixo (o pulo sobe jump_height), o Zeca
+## pula numa coluna livre ao lado da ponta (ou até 2 colunas mais longe, com o caminho
+## livre) e entra por cima. O Bumbo não serve de apoio (some quando acaba) mas bloqueia.
+## Devolve as pontas sem subida.
+func reach_problems(tiles: Array, jump_height: float) -> Array:
+	var w := String(tiles[0]).length()
+	var h := tiles.size()
+	var all := [{"r": h - 1, "cols": range(w)}] + platform_segments(tiles)
+	var max_dy := int(floor(jump_height - 0.4))
+	var reached := {0: true}
+	var approach := {}
+	var changed := true
+	while changed:
+		changed = false
+		for i in range(all.size()):
+			if not reached.has(i):
+				continue
+			var low: Dictionary = all[i]
+			for j in range(1, all.size()):
+				var high: Dictionary = all[j]
+				var dy: int = int(low.r) - int(high.r)
+				if dy < 1 or dy > max_dy:
+					continue
+				for side in [-1, 1]:
+					var end: int = high.cols[0] if side < 0 else high.cols[high.cols.size() - 1]
+					var path := []
+					for k in range(1, 4):
+						var c := posmod(end + side * k, w)
+						path.append(c)
+						if not low.cols.has(c):
+							continue
+						var clear := true
+						for pc in path:
+							for rr in range(int(high.r) - 1, int(low.r)):
+								if rr >= 0 and String(tiles[rr])[pc] != ".":
+									clear = false
+						if clear:
+							approach["%d|%d" % [j, side]] = true
+							if not reached.has(j):
+								reached[j] = true
+								changed = true
+							break
+	var missing := []
+	for j in range(1, all.size()):
+		for side in [-1, 1]:
+			if not approach.has("%d|%d" % [j, side]):
+				missing.append("linha %d col %d %s" % [all[j].r, all[j].cols[0], "esq" if side < 0 else "dir"])
+	return missing

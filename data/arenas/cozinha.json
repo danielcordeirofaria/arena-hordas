@@ -1,49 +1,49 @@
 {
-  "_comment": "Grade 16x12. '#' = plataforma, 'B' = Bumbo (2 celulas), '.' = vazio. A ultima linha e o chao. 'entries': por onde as pragas entram (fresta no teto ou buraco na parede). 'drains': ralos [coluna, linha] por onde elas saem.",
+  "_comment": "Grade 16x12. '#' = plataforma, 'B' = Bumbo (2 celulas), '.' = vazio. A ultima linha e o chao. Toda plataforma precisa dar para alcancar subindo pelos dois lados (teste de alcance em tests/sim_test.gd). 'entries': por onde as pragas entram (fresta no teto ou buraco na parede). 'drains': ralos [coluna, linha] por onde elas saem.",
   "name": "Cozinha",
   "backdrop": "kitchen",
   "tiles": [
     "................",
     "................",
-    "................",
-    "..#####.........",
-    "..........####..",
+    "..#######...###.",
     "................",
     "................",
-    "#####....#####..",
+    "######....######",
     "................",
-    ".....BB.........",
+    "................",
+    "...######..##.BB",
+    "................",
     "................",
     "################"
   ],
   "player_start": [
-    11.1,
+    6.1,
     10.05
   ],
   "respawn": [
-    8.1,
+    7.6,
     -1.0
   ],
   "entries": [
     {
       "kind": "ceiling",
-      "x": 4.5,
+      "x": 5.0,
       "dir": 1
     },
     {
       "kind": "ceiling",
-      "x": 12.0,
+      "x": 13.5,
       "dir": -1
     },
     {
       "kind": "wall",
       "side": "left",
-      "floor_y": 7.0
+      "floor_y": 5.0
     }
   ],
   "drains": [
     [
-      13,
+      9,
       11
     ]
   ]

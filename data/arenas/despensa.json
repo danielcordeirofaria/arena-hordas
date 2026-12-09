@@ -1,49 +1,49 @@
 {
-  "_comment": "Grade 16x12. '#' = plataforma, 'B' = Bumbo (2 celulas), '.' = vazio. A ultima linha e o chao. 'entries': por onde as pragas entram (fresta no teto ou buraco na parede). 'drains': ralos [coluna, linha] por onde elas saem.",
+  "_comment": "Grade 16x12. '#' = plataforma, 'B' = Bumbo (2 celulas), '.' = vazio. A ultima linha e o chao. Toda plataforma precisa dar para alcancar subindo pelos dois lados (teste de alcance em tests/sim_test.gd). 'entries': por onde as pragas entram (fresta no teto ou buraco na parede). 'drains': ralos [coluna, linha] por onde elas saem.",
   "name": "Despensa",
   "backdrop": "pantry",
   "tiles": [
     "................",
     "................",
-    "..........######",
-    "................",
-    "..####..........",
-    "......#####.....",
+    "...####.....###.",
     "................",
     "................",
-    "..####.....#####",
-    "........BB......",
+    "##...#######....",
+    "................",
+    "................",
+    "...###....######",
+    ".......BB.......",
     "................",
     "################"
   ],
   "player_start": [
-    4.1,
+    12.1,
     10.05
   ],
   "respawn": [
-    7.1,
+    8.1,
     -1.0
   ],
   "entries": [
     {
       "kind": "ceiling",
-      "x": 3.5,
+      "x": 4.5,
       "dir": 1
     },
     {
       "kind": "wall",
       "side": "right",
-      "floor_y": 2.0
+      "floor_y": 8.0
     },
     {
       "kind": "ceiling",
-      "x": 8.0,
+      "x": 13.0,
       "dir": -1
     }
   ],
   "drains": [
     [
-      2,
+      1,
       11
     ]
   ]

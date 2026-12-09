@@ -634,19 +634,29 @@ func _reward(p: Dictionary) -> void:
 # ---------------------------------------------------------------- hordas
 
 ## Quantas pragas de cada tipo, velocidade e intervalo de entrada da horda n.
+## A quantidade cresce a cada horda; velocidade e intervalo só mudam em degraus.
 func horde_plan(n: int) -> Dictionary:
 	var list: Array = hordes_data.hordes
-	var kinds: Dictionary = list[clampi(n, 1, list.size()) - 1]
+	var kinds: Dictionary = (list[clampi(n, 1, list.size()) - 1] as Dictionary).duplicate()
 	var count := 0
 	for k in kinds:
 		count += int(kinds[k])
+	var ex: Dictionary = hordes_data.extra
+	var order: Array = ex.order
+	var extra := mini(maxi(0, n - list.size()), maxi(0, int(ex.max_total) - count))
+	for i in range(extra):
+		var kind := String(order[i % order.size()])
+		kinds[kind] = int(kinds.get(kind, 0)) + 1
+	count += extra
 	var sp: Dictionary = hordes_data.speed
 	var iv: Dictionary = hordes_data.interval
+	var sl := n / maxi(1, int(sp.every))
+	var il := n / maxi(1, int(iv.every))
 	return {
 		"count": count,
 		"kinds": kinds,
-		"speed": minf(float(sp.max), float(sp.start) + float(sp.step) * (n - 1)),
-		"interval": maxf(float(iv.min), float(iv.start) - float(iv.step) * (n - 1)),
+		"speed": minf(float(sp.max), float(sp.start) + float(sp.step) * sl),
+		"interval": maxf(float(iv.min), float(iv.start) - float(iv.step) * il),
 	}
 
 
