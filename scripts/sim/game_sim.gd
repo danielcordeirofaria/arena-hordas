@@ -363,6 +363,21 @@ func _over_drain(b: Dictionary) -> bool:
 	return false
 
 
+## A pulga no ar com os pés a até hop_drain_height casas acima de um ralo,
+## e o meio do corpo em cima da casa dele.
+func _hops_over_drain(b: Dictionary) -> bool:
+	if b.on_ground:
+		return false
+	var feet: float = b.y + b.h
+	var cx: float = fposmod(b.x + b.w * 0.5, width)
+	var reach := float(rules.pests[b.kind].get("hop_drain_height", 1.2))
+	for d in arena.drains:
+		var top := float(d[1])
+		if feet <= top + 0.05 and feet >= top - reach and cx >= float(d[0]) and cx < float(d[0]) + 1.0:
+			return true
+	return false
+
+
 func _spawn_pest(kind: String) -> void:
 	var k: Dictionary = rules.pests[kind]
 	var w := float(k.width)
@@ -429,8 +444,9 @@ func _update_pests() -> void:
 						p.vx = p.dir * dist / air
 				else:
 					p.vx = p.dir * p.speed
-				# Passou por cima de um ralo: entra nele.
-				if _over_drain(p):
+				# Passou por cima de um ralo: entra nele. A pulga também entra se
+				# o pulo passar baixinho por cima dele, sem precisar pousar ali.
+				if _over_drain(p) or (k.has("hop_speed") and _hops_over_drain(p)):
 					p.state = "pipe"
 					p.timer = float(rules.pipe_time)
 					_add_fx("dust", p.x + p.w * 0.5, p.y + p.h - 0.1)
