@@ -12,12 +12,17 @@ var theme: Dictionary
 var textures := {}
 var font: Font
 var boxes := {}
+var outlines := {}
+var unit_circle := PackedVector2Array()
 var ci: CanvasItem
 
 
 func _init(p_theme: Dictionary) -> void:
 	theme = p_theme
 	font = ThemeDB.fallback_font
+	for i in range(28):
+		var a := TAU * i / 28.0
+		unit_circle.append(Vector2(cos(a), sin(a)))
 	var sprites: Dictionary = theme.get("sprites", {})
 	for role in sprites:
 		var tex = load(String(sprites[role]))
@@ -31,12 +36,8 @@ func c(key: String) -> Color:
 
 # ---------------------------------------------------------------- formas
 
-func _oval_pts(center: Vector2, r: Vector2, n := 28) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(n):
-		var a := TAU * i / n
-		pts.append(center + Vector2(cos(a) * r.x, sin(a) * r.y))
-	return pts
+func _oval_pts(center: Vector2, r: Vector2) -> PackedVector2Array:
+	return Transform2D(0.0, r, 0.0, center) * unit_circle
 
 
 ## Elipse com contorno (coordenadas locais em tiles).
@@ -54,7 +55,9 @@ func dot(center: Vector2, r: float, fill: Color, outline := true) -> void:
 
 func poly(pts: PackedVector2Array, fill: Color, outline := true) -> void:
 	if outline:
-		for grown in Geometry2D.offset_polygon(pts, OW, Geometry2D.JOIN_ROUND):
+		if not outlines.has(pts):
+			outlines[pts] = Geometry2D.offset_polygon(pts, OW, Geometry2D.JOIN_ROUND)
+		for grown in outlines[pts]:
 			ci.draw_colored_polygon(grown, c("outline"))
 	ci.draw_colored_polygon(pts, fill)
 
@@ -113,20 +116,49 @@ func _reset() -> void:
 
 # ---------------------------------------------------------------- tela
 
-func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary) -> void:
+## Células que estão pulando agora (desenhadas por cima, fora do cenário fixo).
+static func bumped_cells(sim: GameSim) -> Dictionary:
+	var cells := {}
+	for b in sim.bumps:
+		cells[Vector2i(b.c, b.r)] = true
+		# O Bumbo ocupa duas células; pula inteiro.
+		if sim.cell(b.c, b.r) == "B":
+			for dc in [-1, 1]:
+				if sim.cell(b.c + dc, b.r) == "B":
+					cells[Vector2i(posmod(b.c + dc, sim.width), b.r)] = true
+	return cells
+
+
+## Cenário fixo: fundo e plataformas paradas. Desenhado só quando muda,
+## numa textura, para o celular não redesenhar tudo a cada quadro.
+func draw_static(canvas: CanvasItem, sim: GameSim, view: Dictionary) -> void:
 	ci = canvas
 	var vp: Vector2 = view.size
 	var ts: float = view.tile
 	var origin: Vector2 = view.origin
+	ci.draw_rect(Rect2(Vector2.ZERO, vp), c("panel"))
+	_draw_backdrop(sim, origin, ts)
+	_draw_tiles(sim, origin, ts, bumped_cells(sim), false)
+
+
+## Tudo o que se mexe, por cima da textura do cenário fixo.
+func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Texture2D) -> void:
+	ci = canvas
+	var vp: Vector2 = view.size
+	var ts: float = view.tile
+	var origin: Vector2 = view.origin
+	var shake := Vector2.ZERO
 	if sim.shake > 0.0:
-		origin += Vector2(sin(sim.tick * 1.7), cos(sim.tick * 2.3)) * 7.0 * (sim.shake / 0.4)
+		shake = Vector2(sin(sim.tick * 1.7), cos(sim.tick * 2.3)) * 7.0 * (sim.shake / 0.4)
+	origin += shake
 	var aw := sim.width * ts
 	var ah := sim.height * ts
 
 	ci.draw_rect(Rect2(Vector2.ZERO, vp), c("panel"))
-	_draw_backdrop(sim, origin, ts)
+	if static_tex:
+		ci.draw_texture_rect(static_tex, Rect2(shake, vp), false)
+	_draw_tiles(sim, origin, ts, bumped_cells(sim), true)
 	_draw_shadows(sim, origin, ts)
-	_draw_tiles(sim, origin, ts)
 	for p in sim.pests:
 		_wrapped(sim, origin, ts, p.x, p.w, func(o): _draw_pest(sim, p, o, ts))
 	for it in sim.poisons:
@@ -240,7 +272,10 @@ func _draw_shadows(sim: GameSim, origin: Vector2, ts: float) -> void:
 				break
 
 
-func _draw_tiles(sim: GameSim, origin: Vector2, ts: float) -> void:
+## only_listed = false: desenha tudo menos as células listadas; true: só elas.
+func _draw_tiles(sim: GameSim, origin: Vector2, ts: float, cells: Dictionary, only_listed: bool) -> void:
+	if only_listed and cells.is_empty():
+		return
 	var sh: Dictionary = theme.shelf
 	var fl: Dictionary = theme.floor
 	var outline := c("outline")
@@ -248,6 +283,8 @@ func _draw_tiles(sim: GameSim, origin: Vector2, ts: float) -> void:
 		for col in range(sim.width):
 			var ch := sim.cell(col, r)
 			if ch == ".":
+				continue
+			if cells.has(Vector2i(col, r)) != only_listed:
 				continue
 			var off := sim.bump_offset(col, r)
 			var pos := origin + Vector2(col, r - off) * ts
@@ -270,21 +307,10 @@ func _draw_tiles(sim: GameSim, origin: Vector2, ts: float) -> void:
 			var right_end := col == sim.width - 1 or sim.cell(col + 1, r) == "."
 			var top := pos.y + ts * 0.05
 			var body := Rect2(pos.x, top, ts, ts * 0.9)
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color.html(sh.body)
-			sb.border_color = outline
-			sb.border_width_top = 3
-			sb.border_width_bottom = 3
-			sb.border_width_left = 3 if left_end else 0
-			sb.border_width_right = 3 if right_end else 0
-			var rl := 10 if left_end else 0
-			var rr := 10 if right_end else 0
-			sb.corner_radius_top_left = rl
-			sb.corner_radius_bottom_left = rl
-			sb.corner_radius_top_right = rr
-			sb.corner_radius_bottom_right = rr
-			sb.anti_aliasing = true
-			sb.draw(ci.get_canvas_item(), body)
+			var sb_key := "shelf%d%d" % [int(left_end), int(right_end)]
+			if not boxes.has(sb_key):
+				boxes[sb_key] = _shelf_box(left_end, right_end, Color.html(sh.body), outline)
+			boxes[sb_key].draw(ci.get_canvas_item(), body)
 			var il := 9.0 if left_end else 0.0
 			var ir := 9.0 if right_end else 0.0
 			ci.draw_rect(Rect2(body.position.x + il, top + 3, ts - il - ir, ts * 0.14), Color.html(sh.top))
@@ -299,6 +325,24 @@ func _draw_tiles(sim: GameSim, origin: Vector2, ts: float) -> void:
 				var bc := Color.html(sh.bracket)
 				ci.draw_rect(Rect2(bx - 4, by, 8, ts * 0.3), bc)
 				ci.draw_line(Vector2(bx, by + ts * 0.28), Vector2(bx + dir * ts * 0.22, by + 2), bc, 5)
+
+
+func _shelf_box(left_end: bool, right_end: bool, fill: Color, outline: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = outline
+	sb.border_width_top = 3
+	sb.border_width_bottom = 3
+	sb.border_width_left = 3 if left_end else 0
+	sb.border_width_right = 3 if right_end else 0
+	var rl := 10 if left_end else 0
+	var rr := 10 if right_end else 0
+	sb.corner_radius_top_left = rl
+	sb.corner_radius_bottom_left = rl
+	sb.corner_radius_top_right = rr
+	sb.corner_radius_bottom_right = rr
+	sb.anti_aliasing = true
+	return sb
 
 
 func _draw_bumbo(sim: GameSim, pos: Vector2, ts: float, off: float) -> void:

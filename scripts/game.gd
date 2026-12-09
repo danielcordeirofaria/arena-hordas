@@ -22,6 +22,10 @@ var offer := false
 var ad_left := 0.0
 var final_over := false
 var touches := {}
+## Cenário fixo desenhado numa textura só quando muda (arena, Bumbo, tela).
+var static_vp: SubViewport
+var static_node: Node2D
+var static_key := ""
 var prev_jump := false
 var input_tick := 0
 ## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
@@ -46,6 +50,14 @@ func _ready() -> void:
 	for arena_name in rules.arenas:
 		arenas.append(load_json(ARENA_DIR + String(arena_name) + ".json"))
 	renderer = ArenaRenderer.new(load_json(THEME_PATH))
+	static_vp = SubViewport.new()
+	static_vp.disable_3d = true
+	static_vp.transparent_bg = false
+	static_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(static_vp)
+	static_node = Node2D.new()
+	static_vp.add_child(static_node)
+	static_node.draw.connect(func(): renderer.draw_static(static_node, sim, _view()))
 	_load_record()
 	start_game()
 
@@ -82,6 +94,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var input := _read_input()
 		sim.step(input)
+	_refresh_static()
 	queue_redraw()
 
 
@@ -223,5 +236,20 @@ func _on_game_over() -> void:
 			f.store_string(JSON.stringify(record))
 
 
+func _refresh_static() -> void:
+	var px := Vector2(get_window().size)
+	var vp := get_viewport_rect().size
+	var cells := ArenaRenderer.bumped_cells(sim).keys()
+	var key := "%d|%d|%s|%s|%s" % [sim.arena_index, sim.bumbo_uses, cells, px, vp]
+	if key == static_key:
+		return
+	static_key = key
+	var s := px.y / vp.y
+	static_vp.size = Vector2i(ceili(vp.x * s), ceili(px.y))
+	static_node.scale = Vector2(s, s)
+	static_node.queue_redraw()
+	static_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _draw() -> void:
-	renderer.draw(self, sim, _view())
+	renderer.draw(self, sim, _view(), static_vp.get_texture())
