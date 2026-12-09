@@ -14,8 +14,15 @@ Um tema novo pode trocar os sons sem mexer no código.
 
 ## Arte
 
-Todos os desenhos são vetoriais, feitos no código (`scripts/view/renderer.gd`), com as cores do tema.
-Não há imagens de terceiros no projeto.
+Pixel art original no estilo 16 bits. Personagens, pragas, itens e a fonte (`art/*.png`)
+são gerados pelo script [`tools/gen_pixel_art.py`](tools/gen_pixel_art.py), a partir de grades
+de letras com paleta própria. Cenário, efeitos e interface são desenhados no código
+(`scripts/view/renderer.gd`) na mesma grade de pixels. Nada imita sprites de outros jogos e
+não há imagens de terceiros no projeto.
+
+- Licença: **CC0 1.0 (domínio público)**.
+- Para refazer ou ajustar: `python3 tools/gen_pixel_art.py` (precisa de Python 3 e Pillow).
+- A versão anterior, com desenhos vetoriais, está guardada no branch `arte-vetorial`.
 
 ## Motor
 

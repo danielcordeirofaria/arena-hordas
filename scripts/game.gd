@@ -12,7 +12,6 @@ const EVENT_SOUNDS := {
 	"hurt": "hurt", "poison": "poison", "poison_reward": "life", "bonus": "life",
 	"bumbo": "bumbo", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
 }
-const ARENA_WIDTH_PX := 960.0
 ## Tempo máximo entre soltar e tocar de novo a mesma seta para correr (quadros).
 const DOUBLE_TAP_TICKS := 18
 
@@ -221,34 +220,35 @@ func _read_input() -> Dictionary:
 
 # ---------------------------------------------------------------- toque
 
+## Tudo em pixels de jogo: a tela tem 192 de altura e a arena 256x192.
 func _view() -> Dictionary:
 	var vp := get_viewport_rect().size
-	var tile := minf(vp.y / 12.0, ARENA_WIDTH_PX / 16.0)
-	var origin := Vector2((vp.x - tile * 16.0) * 0.5, (vp.y - tile * 12.0) * 0.5)
+	var tile := float(ArenaRenderer.T)
+	var origin := Vector2(floorf((vp.x - tile * 16.0) * 0.5), floorf((vp.y - tile * 12.0) * 0.5))
 	var active := touches.values()
 	var buttons := [
-		{"id": "left", "pos": Vector2(95, vp.y - 105), "radius": 78.0, "pressed": active.has("left")},
-		{"id": "right", "pos": Vector2(265, vp.y - 105), "radius": 78.0, "pressed": active.has("right")},
-		{"id": "jump", "pos": Vector2(vp.x - 150, vp.y - 120), "radius": 96.0, "pressed": active.has("jump")},
+		{"id": "left", "pos": Vector2(22, vp.y - 26), "radius": 19.0, "pressed": active.has("left")},
+		{"id": "right", "pos": Vector2(66, vp.y - 26), "radius": 19.0, "pressed": active.has("right")},
+		{"id": "jump", "pos": Vector2(vp.x - 36, vp.y - 30), "radius": 24.0, "pressed": active.has("jump")},
 	]
-	var mid := vp * 0.5
+	var mid := (vp * 0.5).round()
 	return {
 		"size": vp, "tile": tile, "origin": origin, "buttons": buttons,
 		"record": record, "new_record": new_record, "can_restart": over_time > 1.0,
 		"phase": _phase(), "ad_left": ad_left,
-		"mute_rect": Rect2(10, 10, 52, 52), "muted": muted,
-		"watch_rect": Rect2(mid + Vector2(-270, 50), Vector2(300, 80)),
-		"skip_rect": Rect2(mid + Vector2(50, 50), Vector2(220, 80)),
+		"mute_rect": Rect2(3, 3, 16, 14), "muted": muted,
+		"watch_rect": Rect2(mid + Vector2(-96, 22), Vector2(100, 16)),
+		"skip_rect": Rect2(mid + Vector2(14, 22), Vector2(82, 16)),
 	}
 
 
 func _zone(pos: Vector2) -> String:
 	var vp := get_viewport_rect().size
-	if pos.x > vp.x - 360.0:
+	if pos.x > vp.x - 96.0:
 		return "jump"
-	if pos.x < 180.0:
+	if pos.x < 44.0:
 		return "left"
-	if pos.x < 360.0:
+	if pos.x < 96.0:
 		return "right"
 	return ""
 
@@ -256,14 +256,14 @@ func _zone(pos: Vector2) -> String:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if Rect2(0, 0, 80, 80).has_point(event.position):
+			if Rect2(0, 0, 24, 22).has_point(event.position):
 				_toggle_mute()
 				return
 			if offer:
 				var v := _view()
-				if v.watch_rect.grow(10).has_point(event.position):
+				if v.watch_rect.grow(4).has_point(event.position):
 					_watch_ad()
-				elif v.skip_rect.grow(10).has_point(event.position):
+				elif v.skip_rect.grow(4).has_point(event.position):
 					_finish()
 				return
 			if final_over and over_time > 1.0:
@@ -315,16 +315,13 @@ func _on_game_over() -> void:
 
 
 func _refresh_static() -> void:
-	var px := Vector2(get_window().size)
 	var vp := get_viewport_rect().size
 	var cells := ArenaRenderer.bumped_cells(sim).keys()
-	var key := "%d|%d|%s|%s|%s" % [sim.arena_index, sim.bumbo_uses, cells, px, vp]
+	var key := "%d|%d|%s|%s" % [sim.arena_index, sim.bumbo_uses, cells, vp]
 	if key == static_key:
 		return
 	static_key = key
-	var s := px.y / vp.y
-	static_vp.size = Vector2i(ceili(vp.x * s), ceili(px.y))
-	static_node.scale = Vector2(s, s)
+	static_vp.size = Vector2i(vp)
 	static_node.queue_redraw()
 	static_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
