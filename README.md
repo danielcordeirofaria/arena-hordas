@@ -22,7 +22,8 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - Pragas: **Barata** (comprida, antenas longas; anda reto, hordas 1+; vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; pula em arcos curtos, hordas 3+) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo, hordas 5+).
 - **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
 - **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena e some no bueiro. Juntar 5 dá 1 vida.
-- **Arenas:** Cozinha, Despensa e Porão se alternam a cada 3 hordas. Cada uma tem layout próprio, assimétrico, com plataformas em alturas diferentes e o Bumbo fora do centro.
+- **Arenas:** Cozinha, Despensa, Porão e Banheiro, uma por horda, em ciclo. Entre uma e outra uma cortina fecha, mostra o nome da próxima e abre. Cada uma tem layout próprio, assimétrico, com plataformas em alturas diferentes e o Bumbo fora do centro.
+- **Bordas:** quem sai por um lado entra pelo outro. As bordas têm batente escuro e tocas em cada piso; quem passa escurece ao entrar na toca e solta poeira dos dois lados. Uma praga nervosa continua nervosa depois de passar pela borda ou pelo ralo.
 - As pragas entram por **frestas no teto** e **buracos na parede** e saem por um **ralo no piso**; depois de um tempo voltam por uma das entradas. A tela dá a volta nas laterais.
 - Pragas não se atravessam: ao encostar em outra (de pé ou virada), viram para o outro lado.
 - O botão de alto-falante no canto de cima (ou a tecla M) liga e desliga o som.

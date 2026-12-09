@@ -216,16 +216,57 @@ func _init() -> void:
 	idle(sim, 60 * 4)
 	check(sim.horde == 2 and sim.bumbo_uses == 3, "horda 2 com Bumbo cheio (%d)" % sim.bumbo_uses)
 
-	print("Arena muda a cada 3 hordas")
+	print("Arena muda a cada horda, com cortina")
 	sim = real_sim()
-	check(sim.arena_for_horde(1) == 0 and sim.arena_for_horde(3) == 0, "hordas 1-3 na 1ª arena")
-	check(sim.arena_for_horde(4) == 1 and sim.arena_for_horde(7) == 2 and sim.arena_for_horde(10) == 0, "4-6 na 2ª, 7-9 na 3ª, 10 volta")
-	sim.horde = 3
+	var n_ar := sim.arenas.size()
+	check(n_ar >= 4, "%d arenas no jogo" % n_ar)
+	check(sim.arena_for_horde(1) == 0 and sim.arena_for_horde(2) == 1 and sim.arena_for_horde(n_ar + 1) == 0, "uma arena por horda, em ciclo")
+	sim.horde = 1
 	sim.intermission = 0.0
 	sim.spawn_queue.clear()
 	sim.pests.clear()
 	idle(sim, 1)
-	check(sim.arena.name == "Despensa", "trocou para %s" % sim.arena.name)
+	check(sim.transition > 0.0 and sim.arena_index == 0, "cortina começou a fechar na arena antiga")
+	var switched_at := -1
+	for t in range(120):
+		sim.step({})
+		if sim.arena_index == 1 and switched_at < 0:
+			switched_at = t
+			check(sim.curtain_amount() > 0.95, "trocou com a cortina fechada (%.2f)" % sim.curtain_amount())
+	check(sim.arena.name == "Despensa" and sim.transition == 0.0, "abriu na %s" % sim.arena.name)
+	idle(sim, 60 * 3)
+	check(sim.horde == 2, "horda 2 começou depois da cortina")
+
+	print("Atravessar a borda deixa poeira nas duas tocas")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.x = 15.4
+	sim.fx.clear()
+	idle(sim, 30, {"right": true})
+	var warps := sim.fx.filter(func(f): return f.kind == "warp")
+	check(sim.player.x < 2.0 and warps.size() == 2, "passou para a esquerda (x=%.2f, %d efeitos)" % [sim.player.x, warps.size()])
+
+	print("Praga nervosa continua nervosa depois do ralo e da borda")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var nerv := place_pest(sim, "walker", 14.5, 11.0, 1)
+	nerv.angry = true
+	nerv.speed *= 1.4
+	var nspeed: float = nerv.speed
+	var went_pipe := false
+	var crossed := false
+	var last_x: float = nerv.x
+	for t in range(60 * 12):
+		sim.step({})
+		if nerv.state == "pipe":
+			went_pipe = true
+		if nerv.state == "walk" and last_x > 14.0 and nerv.x < 2.0 and not went_pipe:
+			crossed = nerv.angry
+		last_x = nerv.x
+	check(went_pipe and crossed, "passou por ralo e por borda (ralo=%s borda=%s)" % [went_pipe, crossed])
+	check(nerv.angry and is_equal_approx(nerv.speed, nspeed), "voltou nervosa e rápida")
 
 	print("Toda plataforma das arenas pode ser golpeada por baixo")
 	for ar in load_arenas():
@@ -308,7 +349,7 @@ func _init() -> void:
 	check(s1 == s2, "partidas idênticas (%s)" % s1)
 
 	print("Cada arena do jogo roda com pragas entrando e saindo")
-	for i in range(3):
+	for i in range(load_arenas().size()):
 		sim = real_sim(5 + i)
 		sim._set_arena(i)
 		sim.intermission = 0.0

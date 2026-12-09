@@ -26,12 +26,9 @@
   "intermission_time": 3.0,
   "first_horde_delay": 2.0,
   "bonus_every_hordes": 5,
-  "arena_every_hordes": 3,
-  "arenas": [
-    "cozinha",
-    "despensa",
-    "porao"
-  ],
+  "arena_every_hordes": 1,
+  "arena_transition_time": 1.4,
+  "arenas": ["cozinha", "despensa", "porao", "banheiro"],
   "bumbo_uses": 3,
   "_bumbo": "Usos do Bumbo por horda; ele recarrega no inicio de cada horda.",
   "bumbo_shake_time": 0.4,
