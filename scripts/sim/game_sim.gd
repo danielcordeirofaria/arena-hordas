@@ -407,9 +407,12 @@ func _update_pests() -> void:
 				if p.timer <= 0.0:
 					p.state = "walk"
 					p.hits = int(rules.pests[p.kind].hits)
+					# Levanta nervosa: mais rápida e com cara de brava.
 					p.speed *= float(rules.recover_speed_mult)
+					p.angry = true
 					p.vy = -5.0
 					events.append({"type": "recover"})
+					events.append({"type": "angry"})
 			"pipe":
 				p.timer -= DT
 				if p.timer <= 0.0:
@@ -544,6 +547,7 @@ func _update_horde() -> void:
 	var active := pests.filter(func(p): return p.state != "kicked")
 	if active.size() == 1 and not active[0].last:
 		active[0].last = true
+		active[0].angry = true
 		active[0].speed *= float(rules.last_pest_speed_mult)
 	if pests.is_empty():
 		intermission = float(rules.intermission_time)

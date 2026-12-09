@@ -92,7 +92,44 @@
       "name": "Barata",
       "body": "#9a5631",
       "belly": "#e0a274",
-      "shine": "#d48a5c"
+      "shine": "#d48a5c",
+      "variants": [
+        {
+          "name": "Barata marrom",
+          "body": "#9a5631",
+          "belly": "#e0a274",
+          "shine": "#d48a5c",
+          "mark": "stripes"
+        },
+        {
+          "name": "Barata cascuda",
+          "body": "#4a3328",
+          "belly": "#a07a5c",
+          "shine": "#8a6a55",
+          "mark": "none"
+        },
+        {
+          "name": "Barata francesinha",
+          "body": "#c9843a",
+          "belly": "#f2c98a",
+          "shine": "#f0b066",
+          "mark": "stripes"
+        },
+        {
+          "name": "Barata pintada",
+          "body": "#7a4a6b",
+          "belly": "#d59ac0",
+          "shine": "#c07aa8",
+          "mark": "spots"
+        },
+        {
+          "name": "Barata de bigode",
+          "body": "#86502e",
+          "belly": "#d9a074",
+          "shine": "#c98a5c",
+          "mark": "mustache"
+        }
+      ]
     },
     "hopper": {
       "name": "Pulga",
@@ -102,10 +139,11 @@
     },
     "armored": {
       "name": "Besouro",
-      "body": "#35b07a",
-      "belly": "#2a6e52",
-      "shine": "#9ff0c8",
-      "angry": "#ff6a3d"
+      "body": "#2fa06e",
+      "belly": "#1d5a42",
+      "shine": "#b8ffe0",
+      "angry": "#e0573a",
+      "horn": "#f2d36b"
     }
   },
   "poison": {
@@ -129,5 +167,6 @@
     "continue": "res://audio/continua.wav",
     "music": "res://audio/musica.wav"
   },
-  "sprites": {}
+  "sprites": {},
+  "nervous": "#ff4a3d"
 }
