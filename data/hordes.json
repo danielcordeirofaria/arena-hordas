@@ -1,11 +1,128 @@
 {
-  "_comment": "Dificuldade por horda. 'count' e 'speed' vao do primeiro ao segundo valor ao longo da faixa. 'mix' sao pesos de sorteio por papel de praga. 'to': null = sem fim (rampa de 10 hordas).",
+  "_comment": "Dificuldade por horda. 'count' e 'speed' vao do primeiro ao segundo valor ao longo da faixa. 'mix' sao pesos de sorteio por papel de praga (walker = Barata, hopper = Pulga, armored = Besouro). 'to': null = sem fim (rampa de 10 hordas).",
   "tiers": [
-    { "from": 1,  "to": 3,    "count": [4, 6],   "speed": [1.0, 1.0], "interval": 4.0, "mix": { "walker": 1 } },
-    { "from": 4,  "to": 6,    "count": [6, 8],   "speed": [1.4, 1.4], "interval": 3.5, "mix": { "walker": 3, "hopper": 1 } },
-    { "from": 7,  "to": 9,    "count": [8, 10],  "speed": [1.8, 1.8], "interval": 3.0, "mix": { "walker": 2, "hopper": 1, "armored": 1 } },
-    { "from": 10, "to": 10,   "count": [9, 9],   "speed": [1.8, 1.8], "interval": 3.0, "mix": { "walker": 1, "hopper": 1, "armored": 2 } },
-    { "from": 11, "to": 19,   "count": [10, 10], "speed": [2.3, 2.3], "interval": 2.5, "mix": { "walker": 2, "hopper": 2, "armored": 2 } },
-    { "from": 20, "to": null, "count": [10, 12], "speed": [2.3, 3.4], "interval": 2.2, "mix": { "walker": 1, "hopper": 1, "armored": 2 } }
+    {
+      "from": 1,
+      "to": 2,
+      "count": [
+        4,
+        5
+      ],
+      "speed": [
+        1.0,
+        1.0
+      ],
+      "interval": 4.0,
+      "mix": {
+        "walker": 1
+      }
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "count": [
+        6,
+        7
+      ],
+      "speed": [
+        1.3,
+        1.3
+      ],
+      "interval": 3.6,
+      "mix": {
+        "walker": 3,
+        "hopper": 1
+      }
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "count": [
+        7,
+        8
+      ],
+      "speed": [
+        1.5,
+        1.5
+      ],
+      "interval": 3.3,
+      "mix": {
+        "walker": 2,
+        "hopper": 1,
+        "armored": 1
+      }
+    },
+    {
+      "from": 7,
+      "to": 9,
+      "count": [
+        8,
+        10
+      ],
+      "speed": [
+        1.8,
+        1.8
+      ],
+      "interval": 3.0,
+      "mix": {
+        "walker": 2,
+        "hopper": 1,
+        "armored": 1
+      }
+    },
+    {
+      "from": 10,
+      "to": 10,
+      "count": [
+        9,
+        9
+      ],
+      "speed": [
+        1.8,
+        1.8
+      ],
+      "interval": 3.0,
+      "mix": {
+        "walker": 1,
+        "hopper": 1,
+        "armored": 2
+      }
+    },
+    {
+      "from": 11,
+      "to": 19,
+      "count": [
+        10,
+        10
+      ],
+      "speed": [
+        2.3,
+        2.3
+      ],
+      "interval": 2.5,
+      "mix": {
+        "walker": 2,
+        "hopper": 2,
+        "armored": 2
+      }
+    },
+    {
+      "from": 20,
+      "to": null,
+      "count": [
+        10,
+        12
+      ],
+      "speed": [
+        2.3,
+        3.4
+      ],
+      "interval": 2.2,
+      "mix": {
+        "walker": 1,
+        "hopper": 1,
+        "armored": 2
+      }
+    }
   ]
 }

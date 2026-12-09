@@ -17,9 +17,17 @@ func load_json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
+func load_arenas() -> Array:
+	var rules := load_json("res://data/rules.json")
+	var list := []
+	for n in rules.arenas:
+		list.append(load_json("res://data/arenas/%s.json" % n))
+	return list
+
+
 func new_sim(seed_value := 1) -> GameSim:
 	return GameSim.new(load_json("res://data/rules.json"), load_json("res://data/hordes.json"),
-		load_json("res://data/arenas/cozinha.json"), seed_value)
+		load_arenas(), seed_value)
 
 
 func idle(sim: GameSim, ticks: int, input := {}) -> void:
@@ -114,7 +122,105 @@ func _init() -> void:
 	idle(sim, 100)
 	check(p.state == "walk" and p.y < 2.0 and p.dir == 1, "saiu no alto à esquerda (y=%.1f)" % p.y)
 
+	print("Correr: segurar com corrida anda mais rápido")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 30)
+	var x0: float = sim.player.x
+	idle(sim, 30, {"right": true})
+	var walk := fposmod(sim.player.x - x0, 16.0)
+	x0 = sim.player.x
+	idle(sim, 30, {"right": true, "run": true})
+	var run := fposmod(sim.player.x - x0, 16.0)
+	check(run > walk * 1.25, "correndo %.2f > andando %.2f tiles em 0,5 s" % [run, walk])
+
+	print("Bumbo recarrega a cada horda")
+	sim = new_sim()
+	idle(sim, 130)
+	sim.bumbo_uses = 0
+	sim.spawn_queue.clear()
+	sim.pests.clear()
+	idle(sim, 1)
+	check(sim.intermission > 0.0, "horda terminou")
+	idle(sim, 60 * 4)
+	check(sim.horde == 2 and sim.bumbo_uses == 3, "horda 2 com Bumbo cheio (%d)" % sim.bumbo_uses)
+
+	print("Arena muda a cada 3 hordas")
+	sim = new_sim()
+	check(sim.arena_for_horde(1) == 0 and sim.arena_for_horde(3) == 0, "hordas 1-3 na 1ª arena")
+	check(sim.arena_for_horde(4) == 1 and sim.arena_for_horde(7) == 2 and sim.arena_for_horde(10) == 0, "4-6 na 2ª, 7-9 na 3ª, 10 volta")
+	sim.horde = 3
+	sim.intermission = 0.0
+	sim.spawn_queue.clear()
+	sim.pests.clear()
+	idle(sim, 1)
+	check(sim.arena.name == "Despensa", "trocou para %s" % sim.arena.name)
+
+	print("Toda plataforma das arenas pode ser golpeada por baixo")
+	for ar in load_arenas():
+		var tiles: Array = ar.tiles
+		var bad := []
+		for r in range(tiles.size() - 1):
+			for col in range(16):
+				if String(tiles[r])[col] == ".":
+					continue
+				var below := -1
+				for rr in range(r + 1, tiles.size()):
+					if String(tiles[rr])[col] != ".":
+						below = rr
+						break
+				if below - r < 2 or below - r > 6:
+					bad.append(Vector2i(col, r))
+		check(bad.is_empty(), "%s %s" % [ar.name, bad])
+
+	print("Veneno: anda até o bueiro e some; 5 dão uma vida")
+	sim = new_sim()
+	idle(sim, 60 * 3)
+	sim.poison_timer = 0.0
+	sim.player.x = 8.0
+	idle(sim, 1)
+	check(sim.poisons.size() == 1, "veneno apareceu")
+	var seen := false
+	for i in range(60 * 25):
+		sim.step({})
+		if sim.poisons.is_empty():
+			seen = true
+			break
+		sim.poison_timer = 99.0
+	check(seen, "veneno sumiu sozinho no bueiro")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 10)
+	sim.poison_count = 4
+	var lives_before := sim.lives
+	sim.poisons.append({"id": 99, "x": sim.player.x, "y": sim.player.y, "w": 0.6, "h": 0.8, "vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": true, "gone": false})
+	sim.horde = 1
+	sim.intermission = 0.0
+	sim.spawn_queue = ["walker"]
+	sim.spawn_timer = 99.0
+	idle(sim, 1)
+	check(sim.lives == lives_before + 1 and sim.poison_count == 0, "5º veneno deu vida (%d -> %d)" % [lives_before, sim.lives])
+
+	print("Anúncio dá uma vida, uma vez por partida")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.lives = 1
+	idle(sim, 10)
+	sim._kill_player()
+	check(sim.game_over and sim.can_continue(), "oferece o anúncio")
+	sim.continue_run()
+	check(not sim.game_over and sim.lives == 1, "voltou com 1 vida")
+	idle(sim, 30)
+	check(sim.player.alive, "reapareceu")
+	sim.player.invulnerable = 0.0
+	sim._kill_player()
+	check(sim.game_over and not sim.can_continue(), "segunda morte encerra a partida")
+
 	print("Dificuldade sobe com a horda")
+	sim = new_sim()
+	check(sim.horde_plan(2).mix.keys() == ["walker"], "hordas 1-2 só baratas")
+	check(sim.horde_plan(3).mix.has("hopper") and not sim.horde_plan(4).mix.has("armored"), "hordas 3-4 com pulgas")
+	check(sim.horde_plan(5).mix.has("armored"), "horda 5 com besouros")
 	sim = new_sim()
 	var h1 := sim.horde_plan(1)
 	var h8 := sim.horde_plan(8)

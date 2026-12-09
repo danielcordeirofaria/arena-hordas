@@ -60,6 +60,8 @@ jobs:
           path: build/web
 
   deploy:
+    # O GitHub Pages só aceita publicar a partir da main; nos outros branches só testa e exporta.
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

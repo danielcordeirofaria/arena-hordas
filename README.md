@@ -12,12 +12,17 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 | Ação | Toque | Teclado |
 |---|---|---|
 | Andar | botões ◀ ▶ à esquerda | ← → ou A D |
+| Correr | tocar duas vezes e segurar ◀ ou ▶ | apertar duas vezes e segurar ← ou → |
 | Pular (segure para pular mais alto) | botão ▲ à direita | Espaço, ↑, W ou Z |
 
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
-- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos, recarregados a cada 5 hordas, junto com 1 vida extra.
-- Pragas: **Barata** (anda reto), **Pulga** (pula em arcos curtos) e **Besouro** (o 1º golpe só o deixa bravo e mais rápido).
+- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos por horda; ele recarrega no início de cada horda.
+- A cada 5 hordas o jogador ganha 1 vida (até 5).
+- Pragas: **Barata** (anda reto, hordas 1+), **Pulga** (pula em arcos curtos, hordas 3+) e **Besouro** (o 1º golpe só o deixa bravo e mais rápido, hordas 5+).
+- **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena e some no bueiro. Juntar 5 dá 1 vida.
+- **Arenas:** Cozinha, Despensa e Porão se alternam a cada 3 hordas.
+- Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
 - A última praga da horda fica vermelha e acelera.
 
 ## Organização
@@ -27,7 +32,7 @@ Regras, arte e dados ficam separados para que um tema novo seja só troca de art
 ```
 data/rules.json             física e regras (tiles e segundos), ajustáveis sem mexer no código
 data/hordes.json            quantidade, velocidade e tipos de praga por faixa de horda
-data/arenas/cozinha.json    layout da arena 16x12 ('#' plataforma, 'B' Bumbo)
+data/arenas/*.json          layouts 16x12 ('#' plataforma, 'B' Bumbo); a ordem fica em rules.json
 data/themes/dedetizacao.json cores e nomes do tema; "sprites" aceita imagens por papel
 scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com seed (determinística)
 scripts/view/renderer.gd    desenho provisório a partir do tema
@@ -47,5 +52,5 @@ toques geram a mesma partida, base para replay, antitrapaça e online no futuro.
 
 ## Fora deste protótipo
 
-Chefe (Rato-rei), Voador (Mosquito), Faísca, sons e música, troca de arena a cada 5 hordas,
-moedas para skins, online, rankings e anúncios.
+Chefe (Rato-rei), Voador (Mosquito), Faísca, sons e música, moedas para skins, online,
+rankings e anúncios de verdade.

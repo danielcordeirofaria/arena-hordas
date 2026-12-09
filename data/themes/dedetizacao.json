@@ -1,25 +1,28 @@
 {
-  "_comment": "Tema = so aparencia. Cores dos desenhos provisorios. Em 'sprites' da para apontar imagens (res://...) por papel e elas substituem o desenho provisorio.",
+  "_comment": "Tema = so aparencia. Cores dos desenhos vetoriais provisorios. Em 'sprites' da para apontar imagens (res://...) por papel (player, walker, hopper, armored, bumbo) e elas substituem o desenho.",
   "name": "Dedetização",
-  "background": "#fff4dc",
-  "background_tiles": "#fbe7c0",
+  "outline": "#2b1d3a",
+  "cheeks": "#ff8fa3",
   "panel": "#3d2b52",
+  "panel_light": "#57407a",
   "panel_text": "#ffffff",
   "panel_accent": "#ffcf4a",
-  "platform": "#d08a52",
-  "platform_top": "#f0b57e",
-  "floor": "#8d5b3a",
-  "floor_top": "#b47a4c",
-  "pipe": "#8796a6",
-  "pipe_dark": "#3b4652",
-  "bumbo": "#5b6cff",
-  "bumbo_dark": "#2c3399",
-  "player": { "name": "Zeca", "overall": "#ff8a2a", "cap": "#2a6fdb", "skin": "#ffd2a6", "tank": "#9aa7b4" },
-  "pests": {
-    "walker":  { "name": "Barata",  "body": "#8b4a2b", "belly": "#d18b5f" },
-    "hopper":  { "name": "Pulga",   "body": "#7a5be0", "belly": "#b9a6ff" },
-    "armored": { "name": "Besouro", "body": "#2e9e6a", "belly": "#7fd6a9", "angry": "#e0663c" }
+  "backdrops": {
+    "kitchen": { "wall": "#fff0d4", "stripe": "#ffe3b3", "wainscot": "#c4ebe4", "wainscot_line": "#a3d8cf", "decor": "window" },
+    "pantry": { "wall": "#eef7dc", "stripe": "#e0eec6", "wainscot": "#f6dcaa", "wainscot_line": "#e8c68a", "decor": "jars" },
+    "basement": { "wall": "#e3dcef", "stripe": "#d5cbe6", "wainscot": "#c3b6dc", "wainscot_line": "#ab9dcb", "decor": "bricks" }
   },
+  "shelf": { "top": "#ffd29e", "body": "#e09a5f", "shade": "#b96f3a", "grain": "#c98249", "bracket": "#8d93a3" },
+  "floor": { "a": "#fffaf0", "b": "#ff9f8f", "edge": "#d9705f" },
+  "pipe": { "body": "#9fb0c2", "light": "#d3dde8", "dark": "#36404d" },
+  "bumbo": { "body": "#6272ff", "dark": "#3340b8", "cone": "#ffd84a", "light": "#a8f3ff" },
+  "player": { "name": "Zeca", "overall": "#ff8a2a", "shirt": "#ffffff", "cap": "#2a6fdb", "skin": "#ffd2a6", "hair": "#6b3b22", "tank": "#9aa7b4", "nozzle": "#45c46b" },
+  "pests": {
+    "walker": { "name": "Barata", "body": "#9a5631", "belly": "#e0a274", "shine": "#d48a5c" },
+    "hopper": { "name": "Pulga", "body": "#8466e8", "belly": "#c9b8ff", "shine": "#b3a0ff" },
+    "armored": { "name": "Besouro", "body": "#35b07a", "belly": "#2a6e52", "shine": "#9ff0c8", "angry": "#ff6a3d" }
+  },
+  "poison": { "bottle": "#7ee04a", "cap": "#ff5fa2", "label": "#ffffff" },
   "last_pest": "#ff3b3b",
   "sprites": {}
 }
