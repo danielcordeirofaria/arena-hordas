@@ -205,16 +205,24 @@ func _init() -> void:
 	var run := fposmod(sim.player.x - x0, 16.0)
 	check(run > walk * 1.25, "correndo %.2f > andando %.2f tiles em 0,5 s" % [run, walk])
 
-	print("Bumbo recarrega a cada horda")
+	print("Bumbo recarrega por tempo, não por horda")
 	sim = new_sim()
 	idle(sim, 130)
 	sim.bumbo_uses = 0
+	sim.bumbo_timer = 0.0
 	sim.spawn_queue.clear()
 	sim.pests.clear()
 	idle(sim, 1)
 	check(sim.intermission > 0.0, "horda terminou")
 	idle(sim, 60 * 4)
-	check(sim.horde == 2 and sim.bumbo_uses == 3, "horda 2 com Bumbo cheio (%d)" % sim.bumbo_uses)
+	check(sim.horde == 2 and sim.bumbo_uses == 0, "horda nova não enche o Bumbo (%d)" % sim.bumbo_uses)
+	sim.intermission = 999.0
+	idle(sim, int(60 * float(sim.rules.bumbo_recharge_time)) - 60 * 4 - 10)
+	check(sim.bumbo_uses == 0 and sim.bumbo_charge() > 0.9, "quase carregado (%.2f)" % sim.bumbo_charge())
+	idle(sim, 20)
+	check(sim.bumbo_uses == 1, "ganhou um uso depois de %d s" % int(sim.rules.bumbo_recharge_time))
+	idle(sim, int(60 * float(sim.rules.bumbo_recharge_time)) * 5)
+	check(sim.bumbo_uses == int(sim.rules.bumbo_uses), "para no máximo (%d)" % sim.bumbo_uses)
 
 	print("Arena muda a cada horda, com cortina")
 	sim = real_sim()

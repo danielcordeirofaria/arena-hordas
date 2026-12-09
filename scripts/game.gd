@@ -10,7 +10,7 @@ const SETTINGS_PATH := "user://ajustes.json"
 const EVENT_SOUNDS := {
 	"jump": "jump", "bump": "bump", "flip": "flip", "angry": "angry", "kick": "kick",
 	"hurt": "hurt", "poison": "poison", "poison_reward": "life", "bonus": "life",
-	"bumbo": "bumbo", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
+	"bumbo": "bumbo", "bumbo_ready": "life", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
 }
 ## Tempo máximo entre soltar e tocar de novo a mesma seta para correr (quadros).
 const DOUBLE_TAP_TICKS := 18

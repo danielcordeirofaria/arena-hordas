@@ -17,7 +17,7 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
-- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. São 3 usos por horda; ele recarrega no início de cada horda.
+- O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. Tem até 3 usos e recarrega por tempo: ganha 1 uso a cada 20 segundos (`bumbo_recharge_time` em `rules.json`). Uma barrinha em cima dele mostra quanto falta, e sem usos ele fica transparente.
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
 - Pragas: **Barata** (comprida, antenas longas; anda reto: vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda, só pula: cada pulo avança 2 casas, 3 quando nervosa e 4 quando muito nervosa; depois disso volta ao normal) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo).
 - **Hordas:** todas as pragas aparecem desde a horda 1. A horda 1 tem 5 (2 baratas, 1 pulga, 1 besouro, 1 tatuzinho) e cada horda tem uma praga a mais, até 20 na horda 16. A velocidade das pragas e o intervalo entre entradas só mudam em degraus, nas hordas 10, 20, 30... Tudo em `data/hordes.json`.

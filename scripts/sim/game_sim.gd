@@ -24,6 +24,8 @@ var coins := 0
 var combo := 0
 var combo_timer := 0.0
 var bumbo_uses := 3
+## Tempo acumulado para o Bumbo ganhar o próximo uso.
+var bumbo_timer := 0.0
 var shake := 0.0
 var game_over := false
 var intermission := 0.0
@@ -100,6 +102,7 @@ func step(input: Dictionary) -> void:
 		f.t += DT
 	fx = fx.filter(func(f): return f.t < f.life)
 
+	_update_bumbo()
 	if transition > 0.0:
 		_update_transition()
 		_update_horde()
@@ -281,6 +284,25 @@ func _update_player(input: Dictionary) -> void:
 	var hit := _move_body(player, true)
 	if hit.x >= 0:
 		_bump(hit.x, hit.y)
+
+
+## O Bumbo recarrega por tempo: ganha um uso a cada bumbo_recharge_time segundos,
+## até o máximo.
+func _update_bumbo() -> void:
+	var max_uses := int(rules.bumbo_uses)
+	if bumbo_uses >= max_uses:
+		bumbo_timer = 0.0
+		return
+	bumbo_timer += DT
+	if bumbo_timer >= float(rules.bumbo_recharge_time):
+		bumbo_timer = 0.0
+		bumbo_uses += 1
+		events.append({"type": "bumbo_ready"})
+
+
+## Quanto falta para o próximo uso do Bumbo, de 0 a 1.
+func bumbo_charge() -> float:
+	return clampf(bumbo_timer / float(rules.bumbo_recharge_time), 0.0, 1.0)
 
 
 func _bump(c: int, r: int) -> void:
@@ -692,8 +714,6 @@ func _start_horde(n: int) -> void:
 		spawn_queue[i] = spawn_queue[j]
 		spawn_queue[j] = tmp
 	spawn_timer = 0.3
-	# O Bumbo volta inteiro a cada horda.
-	bumbo_uses = int(rules.bumbo_uses)
 	var every := int(rules.bonus_every_hordes)
 	if n > 1 and (n - 1) % every == 0:
 		lives = mini(lives + 1, int(rules.max_lives))
