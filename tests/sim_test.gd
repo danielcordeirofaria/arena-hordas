@@ -482,15 +482,28 @@ func _init() -> void:
 
 	print("Dificuldade sobe com a horda")
 	sim = new_sim()
-	check(sim.horde_plan(2).mix.keys() == ["walker"], "hordas 1-2 só baratas")
-	check(sim.horde_plan(3).mix.has("hopper") and not sim.horde_plan(4).mix.has("armored"), "hordas 3-4 com pulgas")
-	check(sim.horde_plan(5).mix.has("armored"), "horda 5 com besouros")
-	sim = new_sim()
+	var hp1 := sim.horde_plan(1)
+	var all_kinds := true
+	for kk in ["walker", "hopper", "armored", "roller"]:
+		if int(hp1.kinds.get(kk, 0)) < 1:
+			all_kinds = false
+	check(all_kinds, "horda 1 já tem barata, pulga, besouro e tatuzinho")
+	var growing := true
+	for hn in range(1, 10):
+		if sim.horde_plan(hn + 1).count <= sim.horde_plan(hn).count:
+			growing = false
+	check(growing, "da horda 1 à 10 cada horda tem mais pragas que a anterior")
 	var h1 := sim.horde_plan(1)
-	var h8 := sim.horde_plan(8)
+	var h10 := sim.horde_plan(10)
 	var h30 := sim.horde_plan(30)
-	check(h1.count < h8.count and h1.speed < h8.speed, "horda 8 mais difícil que a 1")
-	check(h30.speed > 3.3 and h30.count == 12, "horda 30 no teto (%.1f, %d)" % [h30.speed, h30.count])
+	check(h1.speed < h10.speed and h1.interval > h10.interval, "horda 10 mais rápida e com entradas mais seguidas")
+	check(is_equal_approx(h30.speed, 2.6) and h30.count == h10.count and is_equal_approx(h30.interval, 1.8), "horda 30 no teto (%.1f, %d)" % [h30.speed, h30.count])
+	sim = new_sim()
+	idle(sim, 60 * 3)
+	var queued := {}
+	for kk in sim.spawn_queue + sim.pests.map(func(q): return q.kind):
+		queued[kk] = int(queued.get(kk, 0)) + 1
+	check(queued.size() == 4 and sim.spawn_queue.size() + sim.pests.size() == 5, "horda 1 solta as 4 pragas (%s)" % [queued])
 
 	print("Mesma seed e mesmos toques = mesma partida")
 	var s1 := run_bot(42)

@@ -633,36 +633,21 @@ func _reward(p: Dictionary) -> void:
 
 # ---------------------------------------------------------------- hordas
 
-func _tier_for(n: int) -> Dictionary:
-	var tiers: Array = hordes_data.tiers
-	for t in tiers:
-		if n >= int(t.from) and (t.to == null or n <= int(t.to)):
-			return t
-	return tiers[tiers.size() - 1]
-
-
+## Quantas pragas de cada tipo, velocidade e intervalo de entrada da horda n.
 func horde_plan(n: int) -> Dictionary:
-	var t := _tier_for(n)
-	var span := 10.0 if t.to == null else maxf(1.0, float(t.to) - float(t.from))
-	var f := clampf((n - float(t.from)) / span, 0.0, 1.0)
+	var list: Array = hordes_data.hordes
+	var kinds: Dictionary = list[clampi(n, 1, list.size()) - 1]
+	var count := 0
+	for k in kinds:
+		count += int(kinds[k])
+	var sp: Dictionary = hordes_data.speed
+	var iv: Dictionary = hordes_data.interval
 	return {
-		"count": int(round(lerpf(float(t.count[0]), float(t.count[1]), f))),
-		"speed": lerpf(float(t.speed[0]), float(t.speed[1]), f),
-		"interval": float(t.interval),
-		"mix": t.mix,
+		"count": count,
+		"kinds": kinds,
+		"speed": minf(float(sp.max), float(sp.start) + float(sp.step) * (n - 1)),
+		"interval": maxf(float(iv.min), float(iv.start) - float(iv.step) * (n - 1)),
 	}
-
-
-func _pick_kind(mix: Dictionary) -> String:
-	var total := 0.0
-	for k in mix:
-		total += float(mix[k])
-	var roll := rng.randf() * total
-	for k in mix:
-		roll -= float(mix[k])
-		if roll <= 0.0:
-			return k
-	return mix.keys()[0]
 
 
 func _start_horde(n: int) -> void:
@@ -671,8 +656,15 @@ func _start_horde(n: int) -> void:
 	horde_speed = plan.speed
 	spawn_interval = plan.interval
 	spawn_queue.clear()
-	for i in range(plan.count):
-		spawn_queue.append(_pick_kind(plan.mix))
+	for k in plan.kinds:
+		for i in range(int(plan.kinds[k])):
+			spawn_queue.append(k)
+	# Ordem de entrada sorteada com a seed (Fisher-Yates).
+	for i in range(spawn_queue.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = spawn_queue[i]
+		spawn_queue[i] = spawn_queue[j]
+		spawn_queue[j] = tmp
 	spawn_timer = 0.3
 	# O Bumbo volta inteiro a cada horda.
 	bumbo_uses = int(rules.bumbo_uses)
