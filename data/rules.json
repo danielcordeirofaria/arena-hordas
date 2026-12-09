@@ -78,7 +78,8 @@
         3,
         4
       ],
-      "_comment": "Pulga nao anda: cada pulo avanca hop_tiles[nivel] casas (calma, nervosa, muito nervosa); depois do ultimo nivel volta ao normal."
+      "_comment": "Pulga nao anda: cada pulo avanca hop_tiles[nivel] casas (calma, nervosa, muito nervosa); depois do ultimo nivel volta ao normal.",
+      "hop_drain_height": 1.2
     },
     "armored": {
       "width": 0.95,

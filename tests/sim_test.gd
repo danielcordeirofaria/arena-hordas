@@ -344,6 +344,35 @@ func _init() -> void:
 		check(absf(got - expect) < 0.25, "nível %d: pulo de %.2f casas (esperado %d)" % [lvl, got, int(expect)])
 	check(not sim.pests.back().angry, "depois do nível mais nervoso volta ao normal")
 
+	print("Pulga que pula por cima do ralo entra nele e volta nervosa")
+	for lvl in range(3):
+		sim = new_sim()
+		sim.intermission = 999.0
+		sim.player.alive = false
+		sim.player.respawn = 1e9
+		# Ralo do teste na coluna 2 do chão; a pulga vem da direita pulando para a esquerda.
+		var fd := place_pest(sim, "hopper", 4.6, 11.0, -1)
+		for n in range(lvl):
+			sim._recover(fd)
+		fd.state = "walk"
+		fd.vy = 0.0
+		fd.on_ground = true
+		fd.y = 11.0 - fd.h
+		fd.hop_timer = 0.01
+		var was_angry: bool = fd.angry
+		var went := false
+		for t3 in range(60 * 3):
+			sim.step({})
+			if fd.state == "pipe":
+				went = true
+				break
+		check(went, "nível %d: pulo de %d casas passando pelo ralo entra nele" % [lvl, lvl + 2])
+		for t3 in range(60 * 3):
+			sim.step({})
+			if fd.state == "walk":
+				break
+		check(fd.state == "walk" and fd.angry == was_angry, "nível %d: voltou com o mesmo nervoso" % lvl)
+
 	print("Tatuzinho-bola")
 	sim = new_sim()
 	sim.intermission = 999.0
