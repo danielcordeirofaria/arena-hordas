@@ -204,6 +204,63 @@ def beetle(frame, angry=False):
                 {"G": body, "H": shine, "D": "#1d5a42", "d": "#24704f", "Y": "#f2d36b"})
 
 
+# ---------------------------------------------------------------- tatuzinho-bola (16x12)
+
+PILLBUG = [
+    "................",
+    "................",
+    "....KKKKKKKK....",
+    "..KKHHaHHaHHKK.K",
+    ".KHHaHHaHHaHHAKK",
+    ".KAAaAAaAAaAAKKK",
+    "KAAAaAAaAAaAKDWK",
+    "KAAAaAAaAAaAKDDK",
+    "KddddddddddddKK.",
+    ".KKKKKKKKKKKKK..",
+]
+PILLBUG_LEGS = [
+    [".K.K.K.K.K.K....", "................"],
+    ["..K.K.K.K.K.K...", "................"],
+]
+PILLBUG_PAL = {"A": "#8c93a8", "a": "#5f667c", "H": "#c3c9da", "d": "#6b7186", "D": "#4a4f60"}
+
+BALL_MASK = [
+    "....KKKK....",
+    "..KKxxxxKK..",
+    ".KxxxxxxxxK.",
+    ".KxxxxxxxxK.",
+    "KxxxxxxxxxxK",
+    "KxxxxxxxxxxK",
+    "KxxxxxxxxxxK",
+    "KxxxxxxxxxxK",
+    ".KxxxxxxxxK.",
+    ".KxxxxxxxxK.",
+    "..KKxxxxKK..",
+    "....KKKK....",
+]
+
+
+def pillbug(frame):
+    return grid(PILLBUG + PILLBUG_LEGS[frame], PILLBUG_PAL)
+
+
+def pillball(shift):
+    rows = []
+    for y, row in enumerate(BALL_MASK):
+        out = ""
+        for x, ch in enumerate(row):
+            if ch != "x":
+                out += ch
+            elif (x + shift) % 3 == 0:
+                out += "a"
+            elif y <= 3 or (y == 4 and x < 5):
+                out += "H"
+            else:
+                out += "A"
+        rows.append("...." [:2] + out + "..")
+    return grid(rows, PILLBUG_PAL)
+
+
 # ---------------------------------------------------------------- veneno (10x14)
 
 POISON = [
@@ -388,6 +445,7 @@ def main():
     sheet(roaches).save(os.path.join(OUT, "barata.png"))
     sheet([flea(0), flea(1)]).save(os.path.join(OUT, "pulga.png"))
     sheet([beetle(0), beetle(1), beetle(0, True), beetle(1, True)]).save(os.path.join(OUT, "besouro.png"))
+    sheet([pillbug(0), pillbug(1)] + [pillball(i) for i in range(3)]).save(os.path.join(OUT, "tatu.png"))
     poison().save(os.path.join(OUT, "veneno.png"))
     bumbo().save(os.path.join(OUT, "bumbo.png"))
     grid(HEART).save(os.path.join(OUT, "coracao.png"))

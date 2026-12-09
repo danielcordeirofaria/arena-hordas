@@ -268,6 +268,130 @@ func _init() -> void:
 	check(went_pipe and crossed, "passou por ralo e por borda (ralo=%s borda=%s)" % [went_pipe, crossed])
 	check(nerv.angry and is_equal_approx(nerv.speed, nspeed), "voltou nervosa e rápida")
 
+	print("Bater embaixo de uma praga virada faz ela levantar mais nervosa")
+	sim = new_sim()
+	sim.intermission = 999.0
+	var fl := place_pest(sim, "walker", 5.5, 5.0, 1)
+	sim._bump(6, 5)
+	idle(sim, 40)
+	check(fl.state == "flipped", "virou com a primeira batida")
+	var sp0: float = fl.speed
+	sim._bump(6, 5)
+	check(fl.state == "walk" and fl.angry and fl.speed > sp0, "desvirou nervosa (%.2f -> %.2f)" % [sp0, fl.speed])
+
+	print("Praga que cai da plataforma segue na mesma direção")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var faller := place_pest(sim, "walker", 10.5, 5.0, 1)
+	var fell := false
+	var same_dir := true
+	for t in range(240):
+		sim.step({})
+		if not faller.on_ground and faller.y > 5.0:
+			fell = true
+		if fell and faller.dir != 1:
+			same_dir = false
+		if fell and faller.on_ground:
+			break
+	check(fell and same_dir and faller.y > 7.0, "caiu andando para a direita sem virar (y=%.1f)" % faller.y)
+
+	print("Pulga não anda: fica parada e avança só pulando")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var flea := place_pest(sim, "hopper", 5.0, 11.0, 1)
+	flea.hop_timer = 0.5
+	var still_ticks := 0
+	var x_start: float = flea.x
+	var hops := 0
+	var was_ground := true
+	for t in range(150):
+		var before: float = flea.x
+		sim.step({})
+		if flea.on_ground and absf(flea.x - before) < 0.0001:
+			still_ticks += 1
+		if was_ground and not flea.on_ground:
+			hops += 1
+		was_ground = flea.on_ground
+	var moved := fposmod(flea.x - x_start, 16.0)
+	check(still_ticks > 40 and hops >= 2 and moved > 2.0, "parada %d quadros, %d pulos, avançou %.1f" % [still_ticks, hops, moved])
+
+	print("Tatuzinho-bola")
+	sim = new_sim()
+	sim.intermission = 999.0
+	var tatu := place_pest(sim, "roller", 6.0, 5.0, 1)
+	sim._bump(6, 5)
+	check(tatu.state == "ball", "batida embaixo vira bola")
+	idle(sim, 30)
+	# Zeca encosta pela esquerda: a bola rola para a direita.
+	sim.player.x = tatu.x - 0.3
+	sim.player.y = tatu.y + tatu.h - sim.player.h
+	sim.player.vy = 0.0
+	sim.player.invulnerable = 0.0
+	sim._check_contacts()
+	check(tatu.state == "rolling" and tatu.dir == 1 and sim.player.alive, "encostar faz rolar para a frente")
+	sim = new_sim()
+	sim.intermission = 999.0
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim.player.x = tatu.x
+	sim.player.y = tatu.y - sim.player.h + 0.2
+	sim.player.vy = 4.0
+	sim.player.facing = -1
+	sim._check_contacts()
+	check(tatu.state == "ball" and sim.player.vy < 0.0, "pisar vira bola e o Zeca quica")
+	tatu.cooldown = 0.0
+	sim.player.y = tatu.y - sim.player.h + 0.2
+	sim.player.vy = 4.0
+	sim._check_contacts()
+	check(tatu.state == "rolling" and tatu.dir == -1, "pisar de novo rola para o lado em que o Zeca vai")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	var standing := place_pest(sim, "armored", 9.0, 11.0, -1)
+	var flipped_one := place_pest(sim, "walker", 12.0, 11.0, -1)
+	flipped_one.state = "flipped"
+	flipped_one.timer = 99.0
+	sim._roll(tatu, 1)
+	var flipped_seen := false
+	for t in range(40):
+		sim.step({})
+		if standing.state == "flipped":
+			flipped_seen = true
+	check(flipped_seen, "rolando vira o besouro de uma vez")
+	check(flipped_one.state == "walk" and flipped_one.angry, "rolando desvira a barata que estava virada")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 4.0, 11.0, -1)
+	var coins0 := sim.coins
+	sim._roll(tatu, -1)
+	idle(sim, 60)
+	check(not sim.pests.has(tatu) and sim.coins > coins0, "bola que cai no ralo sai do jogo e dá moeda")
+	sim = new_sim()
+	sim.intermission = 999.0
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim.player.x = tatu.x + 0.5
+	sim.player.y = tatu.y + tatu.h - sim.player.h
+	sim.player.vy = 0.0
+	sim.player.invulnerable = 0.0
+	sim._check_contacts()
+	check(not sim.player.alive, "tatuzinho andando machuca de lado")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim._curl(tatu)
+	var sp_t: float = tatu.speed
+	idle(sim, 60 * 6)
+	check(tatu.state == "walk" and tatu.angry and tatu.speed > sp_t, "bola desenrola sozinha, mais nervosa")
+
 	print("Toda plataforma das arenas pode ser golpeada por baixo")
 	for ar in load_arenas():
 		var tiles: Array = ar.tiles
@@ -355,7 +479,7 @@ func _init() -> void:
 		sim.intermission = 0.0
 		sim.horde = 6
 		sim.horde_speed = 1.8
-		sim.spawn_queue = ["walker", "hopper", "armored", "walker", "hopper", "armored"]
+		sim.spawn_queue = ["walker", "hopper", "armored", "roller", "hopper", "armored"]
 		sim.spawn_interval = 1.0
 		sim.player.alive = false
 		sim.player.respawn = 1e9

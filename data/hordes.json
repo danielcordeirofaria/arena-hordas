@@ -1,5 +1,5 @@
 {
-  "_comment": "Dificuldade por horda. 'count' e 'speed' vao do primeiro ao segundo valor ao longo da faixa. 'mix' sao pesos de sorteio por papel de praga (walker = Barata, hopper = Pulga, armored = Besouro). 'to': null = sem fim (rampa de 10 hordas).",
+  "_comment": "Dificuldade por horda. 'count' e 'speed' vao do primeiro ao segundo valor ao longo da faixa. 'mix' sao pesos de sorteio por papel de praga (walker = Barata, hopper = Pulga, armored = Besouro, roller = Tatuzinho-bola). 'to': null = sem fim (rampa de 10 hordas).",
   "tiers": [
     {
       "from": 1,
@@ -31,7 +31,8 @@
       "interval": 3.6,
       "mix": {
         "walker": 3,
-        "hopper": 1
+        "hopper": 1,
+        "roller": 1
       }
     },
     {
@@ -49,7 +50,8 @@
       "mix": {
         "walker": 2,
         "hopper": 1,
-        "armored": 1
+        "armored": 1,
+        "roller": 1
       }
     },
     {
@@ -67,7 +69,8 @@
       "mix": {
         "walker": 2,
         "hopper": 1,
-        "armored": 1
+        "armored": 1,
+        "roller": 1
       }
     },
     {
@@ -85,7 +88,8 @@
       "mix": {
         "walker": 1,
         "hopper": 1,
-        "armored": 2
+        "armored": 2,
+        "roller": 1
       }
     },
     {
@@ -103,7 +107,8 @@
       "mix": {
         "walker": 2,
         "hopper": 2,
-        "armored": 2
+        "armored": 2,
+        "roller": 1
       }
     },
     {
@@ -121,7 +126,8 @@
       "mix": {
         "walker": 1,
         "hopper": 1,
-        "armored": 2
+        "armored": 2,
+        "roller": 1
       }
     }
   ]

@@ -295,12 +295,19 @@ func _bump(c: int, r: int) -> void:
 		return
 	events.append({"type": "bump", "c": c, "r": r})
 	for p in pests:
-		if p.state != "walk" or not p.on_ground:
+		if not (p.state in ["walk", "flipped", "ball"]) or not p.on_ground:
 			continue
 		if absf(p.y + p.h - r) > 0.1:
 			continue
 		if absf(wrap_dx(p.x + p.w * 0.5, c + 0.5)) < 1.0:
-			_hit_pest(p, false)
+			if p.state == "flipped":
+				# Bater de novo embaixo de uma praga virada faz ela levantar, mais nervosa.
+				_recover(p)
+			elif p.state == "ball":
+				p.vy = -6.0
+				p.timer = float(rules.pests[p.kind].ball_time)
+			else:
+				_hit_pest(p, false)
 
 
 func _kill_player() -> void:
@@ -370,6 +377,7 @@ func _spawn_pest(kind: String) -> void:
 		"state": "walk", "timer": 0.0,
 		"hop_timer": float(k.get("hop_interval", 0.0)),
 		"angry": false, "last": false,
+		"cooldown": 0.0, "rolled_over": [],
 	}
 	_place_at_entry(p, _random_entry())
 	next_id += 1
@@ -378,6 +386,11 @@ func _spawn_pest(kind: String) -> void:
 
 
 func _hit_pest(p: Dictionary, from_bumbo: bool) -> void:
+	if rules.pests[p.kind].has("roll_speed"):
+		_curl(p)
+		p.vy = -6.0
+		events.append({"type": "flip"})
+		return
 	p.hits -= 1
 	if p.hits > 0 and not from_bumbo:
 		p.angry = true
@@ -395,15 +408,23 @@ func _hit_pest(p: Dictionary, from_bumbo: bool) -> void:
 func _update_pests() -> void:
 	var g := float(rules.gravity)
 	for p in pests:
+		var k: Dictionary = rules.pests[p.kind]
+		p.cooldown = maxf(0.0, float(p.get("cooldown", 0.0)) - DT)
 		match p.state:
 			"walk":
-				p.vx = p.dir * p.speed
-				var k: Dictionary = rules.pests[p.kind]
-				if k.has("hop_speed") and p.on_ground:
-					p.hop_timer -= DT
-					if p.hop_timer <= 0.0:
-						p.vy = -float(k.hop_speed)
-						p.hop_timer = float(k.hop_interval)
+				if k.has("hop_speed"):
+					# Pulga: não anda. Fica parada, pula para a frente e para de novo.
+					if p.on_ground:
+						p.vx = 0.0
+						p.hop_timer -= DT
+						if p.hop_timer <= 0.0:
+							p.vy = -float(k.hop_speed)
+							p.on_ground = false
+							p.hop_timer = maxf(float(k.hop_min_interval), float(k.hop_interval) / sqrt(p.speed))
+					if not p.on_ground:
+						p.vx = p.dir * float(k.hop_forward) * sqrt(p.speed)
+				else:
+					p.vx = p.dir * p.speed
 				# Passou por cima de um ralo: entra nele.
 				if _over_drain(p):
 					p.state = "pipe"
@@ -411,24 +432,36 @@ func _update_pests() -> void:
 					_add_fx("dust", p.x + p.w * 0.5, p.y + p.h - 0.1)
 				else:
 					p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
+					var wanted: float = p.vx
 					_move_body(p, true)
 					# Bateu de lado num obstáculo: vira para o outro lado.
-					if p.vx == 0.0:
+					# No ar ela segue na mesma direção; só vira se encostar em algo.
+					if wanted != 0.0 and p.vx == 0.0:
 						p.dir = -p.dir
-			"flipped":
+			"flipped", "ball":
 				p.vx = 0.0
 				p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
 				_move_body(p, false)
 				p.timer -= DT
 				if p.timer <= 0.0:
-					p.state = "walk"
-					p.hits = int(rules.pests[p.kind].hits)
-					# Levanta nervosa: mais rápida e com cara de brava.
-					p.speed *= float(rules.recover_speed_mult)
-					p.angry = true
-					p.vy = -5.0
-					events.append({"type": "recover"})
-					events.append({"type": "angry"})
+					_recover(p)
+			"rolling":
+				p.vx = p.dir * float(k.roll_speed)
+				p.vy = minf(p.vy + g * DT, float(rules.max_fall_speed))
+				if _over_drain(p):
+					# Bola que cai no ralo sai do jogo e conta como praga eliminada.
+					_reward(p)
+					_add_fx("dust", p.x + p.w * 0.5, p.y + p.h - 0.1)
+					p.state = "gone"
+					continue
+				_move_body(p, true)
+				if p.vx == 0.0:
+					p.dir = -p.dir
+					events.append({"type": "bump"})
+				p.timer -= DT
+				if p.timer <= 0.0:
+					_curl(p)
+				_roll_into_pests(p)
 			"pipe":
 				p.timer -= DT
 				if p.timer <= 0.0:
@@ -446,7 +479,7 @@ func _update_pests() -> void:
 		if a.state != "walk":
 			continue
 		for b in pests:
-			if b == a or (b.state != "walk" and b.state != "flipped"):
+			if b == a or not (b.state in ["walk", "flipped", "ball"]):
 				continue
 			var dy: float = (a.y + a.h * 0.5) - (b.y + b.h * 0.5)
 			if absf(dy) >= (a.h + b.h) * 0.4:
@@ -456,7 +489,67 @@ func _update_pests() -> void:
 				a.dir = -a.dir
 				events.append({"type": "turn"})
 
-	pests = pests.filter(func(p): return not (p.state == "kicked" and p.y > height + 1.0))
+	pests = pests.filter(func(p): return p.state != "gone" and not (p.state == "kicked" and p.y > height + 1.0))
+
+
+## Levanta (praga virada ou tatuzinho que era bola): volta andando,
+## um nível mais nervosa e mais rápida.
+func _recover(p: Dictionary) -> void:
+	p.state = "walk"
+	p.hits = int(rules.pests[p.kind].hits)
+	p.speed *= float(rules.recover_speed_mult)
+	p.angry = true
+	p.vy = -5.0
+	p.cooldown = 0.3
+	events.append({"type": "recover"})
+	events.append({"type": "angry"})
+
+
+## Tatuzinho vira bola e fica parado um tempo.
+func _curl(p: Dictionary) -> void:
+	p.state = "ball"
+	p.timer = float(rules.pests[p.kind].ball_time)
+	p.vx = 0.0
+	p.cooldown = 0.3
+	p.rolled_over = []
+
+
+func _roll(p: Dictionary, dir: int) -> void:
+	p.state = "rolling"
+	p.dir = dir
+	p.timer = float(rules.pests[p.kind].roll_time)
+	p.cooldown = 0.3
+	p.rolled_over = []
+	events.append({"type": "kick", "combo": 0})
+
+
+## A bola rolando vira quem estiver de pé e desvira quem já estava virado.
+func _roll_into_pests(p: Dictionary) -> void:
+	var touching := []
+	for q in pests:
+		if q == p or q.state == "pipe" or q.state == "kicked" or q.state == "gone":
+			continue
+		var dx := wrap_dx(q.x + q.w * 0.5, p.x + p.w * 0.5)
+		var dy: float = (q.y + q.h * 0.5) - (p.y + p.h * 0.5)
+		if absf(dx) >= (p.w + q.w) * 0.5 or absf(dy) >= (p.h + q.h) * 0.5:
+			continue
+		touching.append(q.id)
+		if p.rolled_over.has(q.id):
+			continue
+		match q.state:
+			"walk":
+				if rules.pests[q.kind].has("roll_speed"):
+					_curl(q)
+				else:
+					q.state = "flipped"
+					q.timer = float(rules.flip_time)
+					q.vy = -7.0
+					q.vx = 0.0
+				events.append({"type": "flip"})
+				_add_fx("star", q.x + q.w * 0.5, q.y + q.h * 0.5)
+			"flipped":
+				_recover(q)
+	p.rolled_over = touching
 
 
 func _check_contacts() -> void:
@@ -466,23 +559,52 @@ func _check_contacts() -> void:
 	var pcx: float = player.x + player.w * 0.5
 	var pcy: float = player.y + player.h * 0.5
 	for p in pests:
-		if p.state != "walk" and p.state != "flipped":
+		if not (p.state in ["walk", "flipped", "ball", "rolling"]):
 			continue
 		var dx := wrap_dx(p.x + p.w * 0.5, pcx)
 		var dy: float = (p.y + p.h * 0.5) - pcy
 		if absf(dx) >= (p.w + player.w) * 0.5 * s or absf(dy) >= (p.h + player.h) * 0.5 * s:
 			continue
-		if p.state == "flipped":
-			_kick(p, dx)
-		elif player.invulnerable <= 0.0:
-			_kill_player()
-			return
+		var roller: bool = rules.pests[p.kind].has("roll_speed")
+		# Pisão: caindo e com os pés na parte de cima do tatuzinho.
+		var stomp: bool = roller and player.vy > 0.0 and (player.y + player.h) - p.y < 0.5
+		if stomp:
+			if p.cooldown > 0.0:
+				continue
+			match p.state:
+				"walk", "rolling":
+					_curl(p)
+				"ball":
+					# Pular de novo na bola: rola para o lado em que o Zeca está indo.
+					_roll(p, int(player.facing))
+			player.vy = -float(rules.stomp_bounce)
+			events.append({"type": "jump"})
+			_add_fx("star", p.x + p.w * 0.5, p.y)
+			continue
+		match p.state:
+			"flipped":
+				_kick(p, dx)
+			"ball":
+				# Encostar na bola faz ela rolar para a frente, para longe do Zeca.
+				if p.cooldown <= 0.0:
+					_roll(p, 1 if dx >= 0.0 else -1)
+			"rolling":
+				pass
+			_:
+				if player.invulnerable <= 0.0:
+					_kill_player()
+					return
 
 
 func _kick(p: Dictionary, dx: float) -> void:
 	p.state = "kicked"
 	p.vx = (1.0 if dx >= 0.0 else -1.0) * float(rules.kick_speed)
 	p.vy = -10.0
+	_reward(p)
+
+
+## Moedas e combo por praga eliminada.
+func _reward(p: Dictionary) -> void:
 	if combo_timer > 0.0:
 		combo += 1
 	else:

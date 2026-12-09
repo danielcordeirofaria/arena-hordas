@@ -16,7 +16,7 @@ var glyph_width: Array = []
 
 func _init(p_theme: Dictionary) -> void:
 	theme = p_theme
-	for key in ["zeca", "barata", "pulga", "besouro", "veneno", "bumbo", "coracao", "som", "fonte"]:
+	for key in ["zeca", "barata", "pulga", "besouro", "tatu", "veneno", "bumbo", "coracao", "som", "fonte"]:
 		tex[key] = load("res://art/%s.png" % key)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/fonte.json"))
 	var chars := String(meta.chars)
@@ -463,6 +463,7 @@ const PEST_SHEETS := {
 	"walker": {"key": "barata", "w": 16, "h": 12},
 	"hopper": {"key": "pulga", "w": 12, "h": 12},
 	"armored": {"key": "besouro", "w": 16, "h": 14},
+	"roller": {"key": "tatu", "w": 16, "h": 12},
 }
 
 
@@ -470,8 +471,8 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2) -> void:
 	if p.state == "pipe":
 		return
 	var sh: Dictionary = PEST_SHEETS[p.kind]
-	var flipped: bool = p.state != "walk"
-	var nervous: bool = p.angry and not flipped
+	var flipped: bool = p.state == "flipped" or p.state == "kicked"
+	var nervous: bool = p.angry and p.state == "walk"
 	var foot: Vector2 = origin + Vector2(p.x + p.w * 0.5, p.y + p.h) * T
 	var upside := false
 	if p.state == "flipped":
@@ -480,6 +481,8 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2) -> void:
 			foot.x += 1 if (sim.tick / 3) % 2 == 0 else -1
 	elif p.state == "kicked":
 		upside = (sim.tick / 5) % 2 == 0
+	elif p.state == "ball" and p.timer < float(sim.rules.flip_warning_time):
+		foot.x += 1 if (sim.tick / 3) % 2 == 0 else -1
 	elif nervous:
 		# Tremidinha de nervoso.
 		foot.x += [0, 1, 0, -1][(sim.tick / 2 + int(p.id)) % 4]
@@ -495,13 +498,20 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2) -> void:
 		"armored":
 			if p.angry:
 				idx = 2 + frame_i
+		"roller":
+			if p.state == "ball":
+				idx = 2
+			elif p.state == "rolling":
+				var turn := (sim.tick / 3) % 3
+				idx = 2 + (turn if p.dir > 0 else 2 - turn)
 	if nervous and p.kind != "armored":
 		var pulse := 0.5 + 0.5 * sin(sim.tick * 0.5)
 		var k := 0.75 if p.last else 0.35 + 0.3 * pulse
 		mod = Color(1.0, 1.0 - k * 0.6, 1.0 - k * 0.65)
 	elif nervous and p.last:
 		mod = Color(1.0, 0.7, 0.7)
-	sprite(sh.key, idx, sh.w, sh.h, foot, p.dir < 0, upside, mod)
+	var curled: bool = p.state == "ball" or p.state == "rolling"
+	sprite(sh.key, idx, sh.w, sh.h, foot, p.dir < 0 and not curled, upside, mod)
 	if flipped and p.state == "flipped":
 		# Estrelinhas de tonto.
 		var t := sim.tick * 0.15
