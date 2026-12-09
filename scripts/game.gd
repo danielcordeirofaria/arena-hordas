@@ -2,21 +2,33 @@ extends Node2D
 ## Cena principal: lê os dados, junta toque/teclado, avança a simulação
 ## em passo fixo, guarda o recorde e manda desenhar.
 
-const ARENA_PATH := "res://data/arenas/cozinha.json"
+const ARENA_DIR := "res://data/arenas/"
 const THEME_PATH := "res://data/themes/dedetizacao.json"
 const RECORD_PATH := "user://recorde.json"
 const ARENA_WIDTH_PX := 960.0
+## Tempo máximo entre soltar e tocar de novo a mesma seta para correr (quadros).
+const DOUBLE_TAP_TICKS := 18
 
 var rules: Dictionary
 var hordes: Dictionary
-var arena: Dictionary
+var arenas: Array = []
 var sim: GameSim
 var renderer: ArenaRenderer
 var record := {"horde": 0, "time": 0.0}
 var new_record := false
 var over_time := 0.0
+## Fim de vidas: oferta de anúncio, anúncio passando, ou fim de jogo de verdade.
+var offer := false
+var ad_left := 0.0
+var final_over := false
 var touches := {}
 var prev_jump := false
+var input_tick := 0
+## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
+var dirs := {
+	"left": {"held": false, "released": -1000, "run": false},
+	"right": {"held": false, "released": -1000, "run": false},
+}
 
 
 static func load_json(path: String) -> Dictionary:
@@ -31,7 +43,8 @@ static func load_json(path: String) -> Dictionary:
 func _ready() -> void:
 	rules = load_json("res://data/rules.json")
 	hordes = load_json("res://data/hordes.json")
-	arena = load_json(ARENA_PATH)
+	for arena_name in rules.arenas:
+		arenas.append(load_json(ARENA_DIR + String(arena_name) + ".json"))
 	renderer = ArenaRenderer.new(load_json(THEME_PATH))
 	_load_record()
 	start_game()
@@ -41,22 +54,57 @@ func start_game() -> void:
 	# Seed do dia: todo mundo enfrenta as mesmas hordas no mesmo dia.
 	var d := Time.get_date_dict_from_system()
 	var seed_value: int = d.year * 10000 + d.month * 100 + d.day
-	sim = GameSim.new(rules, hordes, arena, seed_value)
+	sim = GameSim.new(rules, hordes, arenas, seed_value)
 	new_record = false
 	over_time = 0.0
+	offer = false
+	ad_left = 0.0
+	final_over = false
 	touches.clear()
 	prev_jump = false
 
 
 func _physics_process(delta: float) -> void:
 	if sim.game_over:
-		over_time += delta
+		if not offer and ad_left <= 0.0 and not final_over:
+			if sim.can_continue():
+				offer = true
+			else:
+				_finish()
+		if ad_left > 0.0:
+			ad_left -= delta
+			if ad_left <= 0.0:
+				# Anúncio simulado terminou: volta com 1 vida.
+				sim.continue_run()
+				touches.clear()
+		if final_over:
+			over_time += delta
 	else:
 		var input := _read_input()
 		sim.step(input)
-		if sim.game_over:
-			_on_game_over()
 	queue_redraw()
+
+
+func _finish() -> void:
+	offer = false
+	final_over = true
+	over_time = 0.0
+	_on_game_over()
+
+
+func _watch_ad() -> void:
+	offer = false
+	ad_left = float(rules["continue"].ad_seconds)
+
+
+func _phase() -> String:
+	if not sim.game_over:
+		return "play"
+	if offer:
+		return "offer"
+	if ad_left > 0.0:
+		return "ad"
+	return "over" if final_over else "play"
 
 
 func _read_input() -> Dictionary:
@@ -71,7 +119,19 @@ func _read_input() -> Dictionary:
 			"jump": jump = true
 	var pressed := jump and not prev_jump
 	prev_jump = jump
-	return {"left": left, "right": right, "jump": jump, "jump_pressed": pressed}
+	# Tocar duas vezes e segurar a seta faz correr.
+	input_tick += 1
+	var held := {"left": left, "right": right}
+	for d in dirs:
+		var st: Dictionary = dirs[d]
+		if held[d] and not st.held:
+			st.run = input_tick - int(st.released) <= DOUBLE_TAP_TICKS
+		elif not held[d] and st.held:
+			st.released = input_tick
+			st.run = false
+		st.held = held[d]
+	var run: bool = (left and dirs.left.run) or (right and dirs.right.run)
+	return {"left": left, "right": right, "jump": jump, "jump_pressed": pressed, "run": run}
 
 
 # ---------------------------------------------------------------- toque
@@ -86,9 +146,13 @@ func _view() -> Dictionary:
 		{"id": "right", "pos": Vector2(265, vp.y - 105), "radius": 78.0, "pressed": active.has("right")},
 		{"id": "jump", "pos": Vector2(vp.x - 150, vp.y - 120), "radius": 96.0, "pressed": active.has("jump")},
 	]
+	var mid := vp * 0.5
 	return {
 		"size": vp, "tile": tile, "origin": origin, "buttons": buttons,
 		"record": record, "new_record": new_record, "can_restart": over_time > 1.0,
+		"phase": _phase(), "ad_left": ad_left,
+		"watch_rect": Rect2(mid + Vector2(-270, 50), Vector2(300, 80)),
+		"skip_rect": Rect2(mid + Vector2(50, 50), Vector2(220, 80)),
 	}
 
 
@@ -106,7 +170,14 @@ func _zone(pos: Vector2) -> String:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if sim.game_over and over_time > 1.0:
+			if offer:
+				var v := _view()
+				if v.watch_rect.grow(10).has_point(event.position):
+					_watch_ad()
+				elif v.skip_rect.grow(10).has_point(event.position):
+					_finish()
+				return
+			if final_over and over_time > 1.0:
 				start_game()
 				return
 			touches[event.index] = _zone(event.position)
@@ -116,7 +187,12 @@ func _input(event: InputEvent) -> void:
 		if touches.has(event.index):
 			touches[event.index] = _zone(event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if sim.game_over and over_time > 1.0:
+		if offer:
+			if event.physical_keycode == KEY_ENTER:
+				_watch_ad()
+			elif event.physical_keycode == KEY_ESCAPE:
+				_finish()
+		elif final_over and over_time > 1.0:
 			start_game()
 
 

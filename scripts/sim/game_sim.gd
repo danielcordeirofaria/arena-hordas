@@ -9,6 +9,8 @@ const DT := 1.0 / 60.0
 
 var rules: Dictionary
 var hordes_data: Dictionary
+var arenas: Array = []
+var arena_index := 0
 var arena: Dictionary
 var grid: Array = []
 var width := 16
@@ -34,20 +36,41 @@ var bumps: Array = []
 var events: Array = []
 var player: Dictionary = {}
 var next_id := 1
+## Bônus de veneno andando pela arena.
+var poisons: Array = []
+var poison_timer := 0.0
+var poison_count := 0
+## Já usou o anúncio que dá uma vida nesta partida.
+var continued := false
 
 
-func _init(p_rules: Dictionary, p_hordes: Dictionary, p_arena: Dictionary, seed_value: int) -> void:
+## p_arenas: lista de arenas na ordem em que se alternam durante a partida.
+func _init(p_rules: Dictionary, p_hordes: Dictionary, p_arenas: Array, seed_value: int) -> void:
 	rules = p_rules
 	hordes_data = p_hordes
-	arena = p_arena
-	grid = arena.tiles
-	height = grid.size()
-	width = String(grid[0]).length()
+	arenas = p_arenas
 	rng.seed = seed_value
 	lives = int(rules.start_lives)
 	bumbo_uses = int(rules.bumbo_uses)
 	intermission = float(rules.first_horde_delay)
+	poison_timer = float(rules.poison.first_delay)
+	_set_arena(0)
+
+
+func _set_arena(i: int) -> void:
+	arena_index = posmod(i, arenas.size())
+	arena = arenas[arena_index]
+	grid = arena.tiles
+	height = grid.size()
+	width = String(grid[0]).length()
+	bumps.clear()
 	_reset_player(arena.player_start)
+
+
+## Índice da arena usada numa horda: troca a cada "arena_every_hordes".
+func arena_for_horde(n: int) -> int:
+	var every := maxi(1, int(rules.get("arena_every_hordes", 5)))
+	return posmod((maxi(n, 1) - 1) / every, arenas.size())
 
 
 # ---------------------------------------------------------------- passo
@@ -68,6 +91,7 @@ func step(input: Dictionary) -> void:
 
 	_update_player(input)
 	_update_pests()
+	_update_poisons()
 	_check_contacts()
 	_update_horde()
 
@@ -182,7 +206,7 @@ func _reset_player(pos: Array) -> void:
 		"vx": 0.0, "vy": 0.0, "on_ground": false,
 		"facing": 1, "alive": true, "respawn": 0.0,
 		"invulnerable": 0.0, "coyote": 0.0, "buffer": 0.0,
-		"moving": false,
+		"moving": false, "running": false,
 	}
 
 
@@ -201,7 +225,8 @@ func _update_player(input: Dictionary) -> void:
 	if dir != 0:
 		player.facing = dir
 	player.moving = dir != 0
-	var target := dir * float(pr.speed)
+	player.running = dir != 0 and input.get("run", false)
+	var target := dir * float(pr.run_speed if player.running else pr.speed)
 	player.vx = move_toward(player.vx, target, float(pr.accel) * DT)
 
 	if player.on_ground:
@@ -450,10 +475,11 @@ func _start_horde(n: int) -> void:
 	for i in range(plan.count):
 		spawn_queue.append(_pick_kind(plan.mix))
 	spawn_timer = 0.3
+	# O Bumbo volta inteiro a cada horda.
+	bumbo_uses = int(rules.bumbo_uses)
 	var every := int(rules.bonus_every_hordes)
 	if n > 1 and (n - 1) % every == 0:
 		lives = mini(lives + 1, int(rules.max_lives))
-		bumbo_uses = int(rules.bumbo_uses)
 		events.append({"type": "bonus"})
 	events.append({"type": "horde_start", "horde": n})
 
@@ -479,6 +505,91 @@ func _update_horde() -> void:
 	if pests.is_empty():
 		intermission = float(rules.intermission_time)
 		events.append({"type": "horde_clear", "horde": horde})
+		var next_arena := arena_for_horde(horde + 1)
+		if next_arena != arena_index:
+			_set_arena(next_arena)
+			player.invulnerable = float(rules.invulnerable_time)
+			events.append({"type": "arena", "name": arena.name})
+
+
+# ---------------------------------------------------------------- veneno
+
+func _update_poisons() -> void:
+	var pr: Dictionary = rules.poison
+	if horde > 0 and intermission <= 0.0:
+		poison_timer -= DT
+		if poison_timer <= 0.0:
+			poison_timer = rng.randf_range(float(pr.interval[0]), float(pr.interval[1]))
+			var exits: Array = arena.exits
+			var ex: Dictionary = exits[rng.randi_range(0, exits.size() - 1)]
+			var w := float(pr.width)
+			var h := float(pr.height)
+			poisons.append({
+				"id": next_id, "x": fposmod(float(ex.x) - (w if int(ex.dir) < 0 else 0.0), width),
+				"y": float(ex.floor_y) - h, "w": w, "h": h, "vx": 0.0, "vy": 0.0,
+				"dir": int(ex.dir), "on_ground": false, "gone": false,
+			})
+			next_id += 1
+			events.append({"type": "poison_spawn"})
+	var g := float(rules.gravity)
+	var floor_y := float(arena.pipe_floor_y)
+	for it in poisons:
+		it.vx = it.dir * float(pr.speed)
+		# No chão, sai pelo bueiro e some.
+		if it.on_ground and absf(it.y + it.h - floor_y) < 0.05:
+			var nx: float = it.x + it.vx * DT
+			if (it.dir < 0 and nx < 0.0) or (it.dir > 0 and nx + it.w > width):
+				it.gone = true
+				continue
+		it.vy = minf(it.vy + g * DT, float(rules.max_fall_speed))
+		_move_body(it, false)
+	if player.alive:
+		var pcx: float = player.x + player.w * 0.5
+		var pcy: float = player.y + player.h * 0.5
+		for it in poisons:
+			if it.gone:
+				continue
+			if absf(wrap_dx(it.x + it.w * 0.5, pcx)) < (it.w + player.w) * 0.5 \
+					and absf(it.y + it.h * 0.5 - pcy) < (it.h + player.h) * 0.5:
+				it.gone = true
+				_collect_poison()
+	poisons = poisons.filter(func(it): return not it.gone)
+
+
+func _collect_poison() -> void:
+	var pr: Dictionary = rules.poison
+	poison_count += 1
+	events.append({"type": "poison", "count": poison_count})
+	if poison_count < int(pr.collect):
+		return
+	poison_count = 0
+	if String(pr.reward) == "skip_horde" and horde > 0 and intermission <= 0.0:
+		spawn_queue.clear()
+		for p in pests:
+			if p.state != "kicked":
+				_kick(p, 1.0)
+		events.append({"type": "poison_reward", "reward": "skip_horde"})
+	else:
+		lives = mini(lives + 1, int(rules.max_lives))
+		events.append({"type": "poison_reward", "reward": "life"})
+
+
+# ---------------------------------------------------------------- continuar
+
+## Pode assistir ao anúncio para ganhar uma vida (uma vez por partida).
+func can_continue() -> bool:
+	return game_over and not continued and bool(rules["continue"].enabled)
+
+
+func continue_run() -> void:
+	if not can_continue():
+		return
+	continued = true
+	game_over = false
+	lives = int(rules["continue"].lives)
+	player.alive = false
+	player.respawn = 0.3
+	events.append({"type": "continue"})
 
 
 ## Número que aparece no aviso "Horda N!" entre hordas.
