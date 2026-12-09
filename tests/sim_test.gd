@@ -108,8 +108,37 @@ func _init() -> void:
 	place_pest(sim, "walker", 6.0, 11.0, 1)
 	idle(sim, 60)
 	check(sim.lives == 2, "perdeu uma vida (%d)" % sim.lives)
-	idle(sim, 90)
+	check(not sim.player.alive and sim.player.dying, "animação de morte em andamento")
+	idle(sim, 120)
 	check(sim.player.alive and sim.player.invulnerable > 0.0, "reapareceu piscando")
+
+	print("Pragas não se atravessam: ao se encontrar, viram")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.player.x = 1.0
+	sim.player.y = 0.0
+	idle(sim, 5)
+	sim.player.alive = false
+	sim.player.respawn = 999.0
+	var pl := place_pest(sim, "walker", 6.0, 11.0, 1)
+	var pr := place_pest(sim, "walker", 9.0, 11.0, -1)
+	var min_gap := 99.0
+	for i in range(120):
+		sim.step({})
+		min_gap = minf(min_gap, pr.x - (pl.x + pl.w))
+	check(pl.dir == -1 and pr.dir == 1, "as duas viraram")
+	check(min_gap > -0.2, "não passaram uma pela outra (folga mínima %.2f)" % min_gap)
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 5)
+	sim.player.alive = false
+	sim.player.respawn = 999.0
+	var fp := place_pest(sim, "walker", 5.0, 11.0, 1)
+	fp.state = "flipped"
+	fp.timer = 99.0
+	var w := place_pest(sim, "walker", 2.5, 11.0, 1)
+	idle(sim, 150)
+	check(w.dir == -1 and w.x + w.w < fp.x + 0.3, "praga virada também é obstáculo")
 
 	print("Praga que entra no bueiro volta por cima")
 	sim = new_sim()
@@ -207,6 +236,8 @@ func _init() -> void:
 	sim.lives = 1
 	idle(sim, 10)
 	sim._kill_player()
+	check(not sim.game_over, "espera a animação de morte antes de acabar")
+	idle(sim, 120)
 	check(sim.game_over and sim.can_continue(), "oferece o anúncio")
 	sim.continue_run()
 	check(not sim.game_over and sim.lives == 1, "voltou com 1 vida")
@@ -214,6 +245,7 @@ func _init() -> void:
 	check(sim.player.alive, "reapareceu")
 	sim.player.invulnerable = 0.0
 	sim._kill_player()
+	idle(sim, 120)
 	check(sim.game_over and not sim.can_continue(), "segunda morte encerra a partida")
 
 	print("Dificuldade sobe com a horda")

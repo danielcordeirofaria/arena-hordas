@@ -22,6 +22,8 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - Pragas: **Barata** (anda reto, hordas 1+), **Pulga** (pula em arcos curtos, hordas 3+) e **Besouro** (o 1º golpe só o deixa bravo e mais rápido, hordas 5+).
 - **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena e some no bueiro. Juntar 5 dá 1 vida.
 - **Arenas:** Cozinha, Despensa e Porão se alternam a cada 3 hordas.
+- Pragas não se atravessam: ao encostar em outra (de pé ou virada), viram para o outro lado.
+- O botão de alto-falante no canto de cima (ou a tecla M) liga e desliga o som.
 - Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
 - A última praga da horda fica vermelha e acelera.
 
@@ -38,6 +40,7 @@ scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com s
 scripts/view/renderer.gd    desenho provisório a partir do tema
 scripts/game.gd             cena principal: toque/teclado, recorde, desenho
 tests/sim_test.gd           testes da simulação sem gráficos
+audio/                      efeitos e música (gerados por tools/gen_audio.py, CC0; ver CREDITOS.md)
 ```
 
 A simulação não depende de nós da cena nem de aleatoriedade fora da seed. Mesma seed e mesmos
@@ -52,5 +55,5 @@ toques geram a mesma partida, base para replay, antitrapaça e online no futuro.
 
 ## Fora deste protótipo
 
-Chefe (Rato-rei), Voador (Mosquito), Faísca, sons e música, moedas para skins, online,
+Chefe (Rato-rei), Voador (Mosquito), Faísca, moedas para skins, online,
 rankings e anúncios de verdade.

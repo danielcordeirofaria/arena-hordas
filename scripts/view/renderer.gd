@@ -166,6 +166,9 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	var pl: Dictionary = sim.player
 	if pl.alive and not (pl.invulnerable > 0.0 and (sim.tick / 4) % 2 == 0):
 		_wrapped(sim, origin, ts, pl.x, pl.w, func(o): _draw_player(sim, o, ts))
+	elif not pl.alive and pl.dying:
+		_draw_player(sim, origin, ts)
+	_draw_fx(sim, origin, ts)
 
 	# Painéis laterais cobrem o que passa da borda (o lado de lá é desenhado também).
 	var panel := c("panel")
@@ -476,6 +479,32 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2, ts: float) -> void
 	_reset()
 
 
+## Estrela de impacto e textos que sobem (+moedas, venenos, vida).
+func _draw_fx(sim: GameSim, origin: Vector2, ts: float) -> void:
+	for f in sim.fx:
+		var k: float = f.t / f.life
+		var pos: Vector2 = origin + Vector2(f.x, f.y) * ts
+		var alpha := 1.0 - k
+		if f.kind == "star":
+			var r0 := ts * (0.2 + 0.9 * k)
+			var r1 := ts * (0.45 + 1.1 * k)
+			for i in range(8):
+				var a := TAU * i / 8.0 + 0.2
+				var d := Vector2(cos(a), sin(a))
+				ci.draw_line(pos + d * r0, pos + d * r1, Color(1, 0.85, 0.3, alpha), 6.0 * (1.0 - k) + 1.0, true)
+			var star := PackedVector2Array()
+			for i in range(10):
+				var a := TAU * i / 10.0 - PI / 2.0
+				var rad := ts * (0.4 if i % 2 == 0 else 0.18) * (1.0 - k * 0.6)
+				star.append(pos + Vector2(cos(a), sin(a)) * rad)
+			ci.draw_colored_polygon(star, Color(1, 1, 1, alpha))
+		else:
+			var p := pos - Vector2(100, ts * 1.1 * k)
+			var col := Color(1, 0.85, 0.3, alpha)
+			ci.draw_string_outline(font, p, String(f.text), HORIZONTAL_ALIGNMENT_CENTER, 200, 30, 8, Color(c("outline"), alpha))
+			ci.draw_string(font, p, String(f.text), HORIZONTAL_ALIGNMENT_CENTER, 200, 30, col)
+
+
 ## Bônus: frasco de veneno com gatilho, andando e pulando de leve.
 func _draw_poison(sim: GameSim, it: Dictionary, origin: Vector2, ts: float) -> void:
 	var bob := absf(sin(sim.tick * 0.25 + it.id)) * 0.08
@@ -519,9 +548,13 @@ func _draw_player(sim: GameSim, origin: Vector2, ts: float) -> void:
 	var moving: bool = pl.moving and pl.on_ground
 	var running: bool = pl.running and moving
 	var swing := sin(sim.tick * (0.9 if running else 0.55)) * 0.13 if moving else 0.0
-	var air: bool = not pl.on_ground
+	var air: bool = not pl.on_ground or pl.dying
 	var outline := c("outline")
-	_local(center, ts, f, 0.12 if running else 0.0)
+	var rot := 0.12 if running else 0.0
+	if pl.dying:
+		rot = sim.tick * 0.25
+		running = false
+	_local(center, ts, f, rot)
 
 	if running:
 		for i in range(3):
@@ -559,7 +592,7 @@ func _draw_player(sim: GameSim, origin: Vector2, ts: float) -> void:
 	poly(PackedVector2Array([head + Vector2(-0.28, -0.04), head + Vector2(-0.26, -0.18), head + Vector2(-0.1, -0.29), head + Vector2(0.12, -0.29), head + Vector2(0.27, -0.16), head + Vector2(0.28, -0.04)]), cap)
 	poly(PackedVector2Array([head + Vector2(-0.26, -0.1), head + Vector2(-0.5, -0.04), head + Vector2(-0.48, 0.02), head + Vector2(-0.24, -0.02)]), cap.darkened(0.2))
 	ci.draw_circle(head + Vector2(0.02, -0.29), 0.04, Color.WHITE)
-	eyes(head + Vector2(0.09, 0.02), 0.07, 1.0)
+	eyes(head + Vector2(0.09, 0.02), 0.07, 1.0, "dizzy" if pl.dying else "")
 	ci.draw_circle(head + Vector2(0.22, 0.12), 0.045, c("cheeks"))
 	ci.draw_arc(head + Vector2(0.1, 0.11), 0.07, 0.3, PI - 0.3, 10, outline, 0.035, true)
 	_reset()
@@ -672,6 +705,19 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 			_text(bx.position + Vector2(0, 186), "Novo recorde!", 32, Color(1, 0.85, 0.3), bx.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		if view.can_restart:
 			_text(bx.position + Vector2(0, 266), "Toque para jogar de novo", 24, text_col, bx.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+
+	# Botão de som.
+	var mr: Rect2 = view.mute_rect
+	box(mr, light, 14)
+	var mc := mr.get_center()
+	var spk := PackedVector2Array([mc + Vector2(-14, -6), mc + Vector2(-6, -6), mc + Vector2(4, -15), mc + Vector2(4, 15), mc + Vector2(-6, 6), mc + Vector2(-14, 6)])
+	ci.draw_colored_polygon(spk, text_col)
+	if view.muted:
+		ci.draw_line(mc + Vector2(9, -7), mc + Vector2(21, 7), Color(1, 0.4, 0.45), 4)
+		ci.draw_line(mc + Vector2(9, 7), mc + Vector2(21, -7), Color(1, 0.4, 0.45), 4)
+	else:
+		ci.draw_arc(mc + Vector2(4, 0), 9, -0.9, 0.9, 8, text_col, 3)
+		ci.draw_arc(mc + Vector2(4, 0), 16, -0.9, 0.9, 10, text_col, 3)
 
 	# Botões de toque.
 	for b in view.buttons:
