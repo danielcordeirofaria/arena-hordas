@@ -128,6 +128,9 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	var shake := Vector2.ZERO
 	if sim.shake > 0.0:
 		shake = Vector2(roundf(sin(sim.tick * 1.7) * 2.0), roundf(cos(sim.tick * 2.3) * 2.0))
+	elif float(view.get("hit_shake", 0.0)) > 0.0:
+		# Tremida leve ao virar ou chutar uma praga: 1 pixel.
+		shake = Vector2(signf(sin(sim.tick * 2.9)), signf(cos(sim.tick * 3.7)))
 	origin += shake
 	var aw := sim.width * T
 	var ah := sim.height * T
@@ -656,27 +659,22 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 		var px := 1 + roundf((pw - tw) * 0.5)
 		sprite("veneno", 0, 10, 14, Vector2(px + 5, top + 72))
 		text(Vector2(px + 12, top + 59), ptxt, text_col)
+		_draw_progress(sim, Rect2(1, top + 78, pw, 26))
 	if rw > 30:
-		frame(Rect2(rx, top, rw, 40), light, ol)
+		# Moedas ficam guardadas na simulação, mas fora da tela por enquanto.
+		frame(Rect2(rx, top, rw, 26), light, ol)
 		text(Vector2(rx, top + 2), "TEMPO", text_col, 1, rw)
-		text(Vector2(rx, top + 12), short_time(sim.elapsed_seconds()), accent, 1, rw)
-		var coin_text := str(sim.coins)
-		var cw := 7 + 2 + text_width(coin_text)
-		var cx := rx + roundf((rw - cw) * 0.5)
-		ci.draw_circle(Vector2(cx + 3, top + 30), 4, ol)
-		ci.draw_circle(Vector2(cx + 3, top + 30), 3, Color(1, 0.8, 0.2))
-		rect(cx + 2, top + 28, 1, 3, Color(1, 0.95, 0.6))
-		text(Vector2(cx + 9, top + 24), coin_text, Color(1, 0.85, 0.3))
+		text(Vector2(rx, top + 13), short_time(sim.elapsed_seconds()), accent, 1, rw)
 		var rec: Dictionary = view.record
 		if int(rec.horde) > 0:
-			frame(Rect2(rx, top + 44, rw, 30), light, ol)
-			text(Vector2(rx, top + 46), "RECORDE" if rw >= 44 else "REC.", text_col, 1, rw)
-			text(Vector2(rx, top + 58), "H%d %s" % [rec.horde, short_time(float(rec.time))], accent, 1, rw)
+			frame(Rect2(rx, top + 30, rw, 30), light, ol)
+			text(Vector2(rx, top + 32), "RECORDE" if rw >= 44 else "REC.", text_col, 1, rw)
+			text(Vector2(rx, top + 44), "H%d %s" % [rec.horde, short_time(float(rec.time))], accent, 1, rw)
 
 	var mid := origin + Vector2(aw * 0.5, sim.height * T * 0.4)
 	if sim.combo >= 2 and sim.combo_timer > 0.0:
 		text(Vector2(origin.x, origin.y + 14), "COMBO x%d!" % sim.combo, accent, 1, aw)
-	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over and view.get("phase", "play") != "select":
+	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over and not (view.get("phase", "play") in ["select", "tutorial"]):
 		var n := sim.upcoming_horde()
 		var bonus := n > 1 and (n - 1) % int(sim.rules.bonus_every_hordes) == 0
 		var bx := Rect2(mid.x - 60, mid.y - 22, 120, 52 if bonus else 42)
@@ -741,6 +739,93 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 			_:
 				pts = PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(s, s * 0.7), pos + Vector2(-s, s * 0.7)])
 		ci.draw_colored_polygon(pts, Color(1, 1, 1, 0.95 if pressed else 0.8))
+
+	if phase == "tutorial":
+		_draw_tutorial(sim, view)
+
+
+## Dica do tutorial: cartão com o texto e uma seta piscando no que importa
+## (os botões, a praga ou o Bumbo). O cartão fica longe do alvo.
+func _draw_tutorial(sim: GameSim, view: Dictionary) -> void:
+	var tut: Tutorial = view.tutorial
+	var card: Dictionary = Tutorial.CARDS[tut.showing]
+	var vp: Vector2 = view.size
+	var origin: Vector2 = view.origin
+	var aw := sim.width * T
+	var ah := sim.height * T
+	var accent := c("panel_accent")
+	var ol := c("outline")
+	var bob := roundf(sin(Time.get_ticks_msec() / 130.0) * 2.0)
+	ci.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.1, 0.05, 0.15, 0.35))
+
+	# Alvo da seta, em pixels de tela; "up" = seta embaixo apontando para cima.
+	var target := Vector2(-1, -1)
+	var up := false
+	match String(card.target):
+		"walker", "flipped":
+			var p = tut.target_pest
+			if p != null:
+				target = origin + Vector2((p.x + p.w * 0.5) * T, p.y * T - 2)
+		"bumbo":
+			var bc := Tutorial.bumbo_cell(sim)
+			if bc.x >= 0:
+				target = origin + Vector2((bc.x + 1) * T, (bc.y + 1) * T + 2)
+				up = true
+		"buttons":
+			for b in view.buttons:
+				var r: float = b.radius + 3.0 + absf(bob)
+				ci.draw_arc(b.pos.round(), r, 0.0, TAU, 32, Color(1, 0.85, 0.3), 2.0)
+
+	var lines: Array = card.lines
+	var bw := 0.0
+	for l in lines:
+		bw = maxf(bw, text_width(String(l)))
+	bw = minf(aw - 8.0, bw + 16.0)
+	var bh := 18.0 + lines.size() * 11.0 + 16.0
+	var bx := origin.x + roundf((aw - bw) * 0.5)
+	# Fica na metade da arena oposta ao alvo; sem alvo na arena, no alto.
+	var by := origin.y + 10.0
+	if target.y >= 0.0 and target.y < origin.y + ah * 0.5:
+		by = origin.y + ah - bh - 10.0
+	var box := Rect2(bx, by, bw, bh)
+	frame(box, c("panel"), accent)
+	text(Vector2(bx, by + 4), String(card.title), accent, 1, bw)
+	for i in range(lines.size()):
+		text(Vector2(bx, by + 18 + i * 11), String(lines[i]), c("panel_text"), 1, bw)
+	if tut.can_dismiss() and (Time.get_ticks_msec() / 400) % 3 != 0:
+		text(Vector2(bx, by + bh - 13), "Toque para continuar", Color(1, 0.85, 0.3), 1, bw)
+
+	if target.x >= 0.0:
+		var tip := target + Vector2(0, bob if not up else -bob)
+		# s: para onde fica a base da seta em relação à ponta.
+		var sd := 1.0 if up else -1.0
+		var stem := Rect2(tip.x - 2, tip.y + sd * 7 - (0.0 if up else 6.0), 4, 6)
+		ci.draw_rect(stem.grow(1), ol)
+		ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-6, 8 * sd), tip + Vector2(6, 8 * sd)]), ol)
+		ci.draw_rect(stem, Color(1, 0.85, 0.3))
+		ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 2 * sd), tip + Vector2(-4, 7 * sd), tip + Vector2(4, 7 * sd)]), Color(1, 0.85, 0.3))
+
+
+## Barra da horda: enche a cada praga eliminada; cheia, a horda acaba.
+func _draw_progress(sim: GameSim, r: Rect2) -> void:
+	var ol := c("outline")
+	var accent := c("panel_accent")
+	frame(r, c("panel_light"), ol)
+	var full := sim.cleared or (sim.intermission > 0.0 and sim.horde > 0)
+	var label := "%d/%d" % [sim.progress if not full else sim.goal, sim.goal]
+	text(Vector2(r.position.x, r.position.y + 2), label, c("panel_text"), 1, r.size.x)
+	var bar := Rect2(r.position.x + 4, r.position.y + 15, r.size.x - 8, 7)
+	rect(bar.position.x - 1, bar.position.y - 1, bar.size.x + 2, bar.size.y + 2, ol)
+	rect(bar.position.x, bar.position.y, bar.size.x, bar.size.y, Color(0.12, 0.08, 0.18))
+	var k := 1.0 if full else sim.progress_ratio()
+	var fill := roundf(bar.size.x * k)
+	if fill > 0.0:
+		# Cheia, a barra pisca enquanto a horda acaba.
+		var col := accent
+		if full and (sim.tick / 6) % 2 == 0:
+			col = Color(1, 0.95, 0.6)
+		rect(bar.position.x, bar.position.y, fill, bar.size.y, col)
+		rect(bar.position.x, bar.position.y, fill, 2, col.lightened(0.35))
 
 
 ## Tela de escolher o personagem: um cartão por personagem, com nome.

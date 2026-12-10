@@ -17,15 +17,17 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 | Correr | tocar duas vezes e segurar ◀ ou ▶ | apertar duas vezes e segurar ← ou → |
 | Pular (segure para pular mais alto) | botão ▲ à direita | Espaço, ↑, W ou Z |
 
+- **Tutorial:** na primeira vez que a pessoa joga, 4 dicas aparecem no momento certo, com o jogo parado até tocar na tela: controles (no começo), bater por baixo (quando surge a primeira praga), chutar (quando a primeira vira) e cuidado/Bumbo (depois do primeiro chute). Quem já fez a ação antes da dica pula a dica. O passo fica salvo em `user://ajustes.json` e, terminado, não aparece mais (`scripts/tutorial.gd`).
+- **Impacto:** virar ou chutar uma praga dá uma tremida leve na tela e faz o celular vibrar (curto ao virar, mais forte ao chutar; no iPhone pelo navegador não vibra, porque o Safari não deixa). O som do chute fica mais agudo a cada praga seguida do combo.
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
 - O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. Tem até 3 usos e recarrega por tempo: ganha 1 uso a cada 20 segundos (`bumbo_recharge_time` em `rules.json`). Uma barrinha em cima dele mostra quanto falta, e sem usos ele fica transparente.
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
 - Pragas: **Barata** (comprida, antenas longas; anda reto: vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda, só pula: cada pulo avança 2 casas, 3 quando nervosa e 4 quando muito nervosa; depois disso volta ao normal) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo).
-- **Hordas:** todas as pragas aparecem desde a horda 1. A horda 1 tem 5 (2 baratas, 1 pulga, 1 besouro, 1 tatuzinho) e cada horda tem uma praga a mais, até 20 na horda 16. A velocidade das pragas e o intervalo entre entradas só mudam em degraus, nas hordas 10, 20, 30... Tudo em `data/hordes.json`.
-- **Tatuzinho-bola** (cinza, de gomos): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o personagem está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e vale moeda. De lado, andando, ele machuca, e a bola rolando também tira uma vida se bater no personagem. Pular bem em cima da bola rolando não machuca: ela para de rolar e fica bola de novo, pronta para ser rolada outra vez, ou o tatu volta a andar depois de alguns segundos.
+- **Hordas e barra:** cada horda tem uma barra, à esquerda da arena. Cada praga eliminada enche a barra (1 ponto; o Besouro vale 2) e, quando ela enche, as pragas que sobraram fogem e a horda acaba. A horda 1 pede 5 pontos e cada horda pede 1 a mais, sem limite. A arena fica sempre com o mesmo número de pragas: quando uma sai, outra entra. São 4 na horda 1, uma a mais a cada 5 hordas, até 7. Todos os tipos podem aparecer desde a horda 1, sorteados com a seed. A velocidade das pragas e o intervalo entre entradas só mudam em degraus, nas hordas 10, 20, 30... Tudo em `data/hordes.json` e os pontos em `data/rules.json`.
+- **Tatuzinho-bola** (cinza, de gomos): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o personagem está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e enche a barra. De lado, andando, ele machuca, e a bola rolando também tira uma vida se bater no personagem. Pular bem em cima da bola rolando não machuca: ela para de rolar e fica bola de novo, pronta para ser rolada outra vez, ou o tatu volta a andar depois de alguns segundos.
 - Bater por baixo de uma praga virada faz ela levantar, um nível mais nervosa. Praga que cai de uma plataforma segue na mesma direção; só vira se encostar em algo.
-- **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
+- **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
 - **Ralos:** cada arena tem dois, um em cada canto do chão. As pragas entram neles e voltam por uma entrada do alto.
 - **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena (se encontra uma praga, volta para o outro lado) e some no ralo. Juntar 5 dá 1 vida.
 - **Arenas:** Cozinha, Despensa, Porão e Banheiro, uma por horda, em ciclo. Entre uma e outra uma cortina fecha, mostra o nome da próxima e abre. Cada uma tem layout próprio, assimétrico, e toda plataforma dá para alcançar subindo pela esquerda e pela direita (um teste confere isso).
@@ -34,7 +36,6 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 - Pragas não se atravessam: ao encostar em outra (de pé ou virada), viram para o outro lado.
 - O botão de alto-falante no canto de cima (ou a tecla M) liga e desliga o som.
 - Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
-- A última praga da horda fica vermelha e acelera.
 
 ## Visual
 
@@ -54,6 +55,7 @@ data/themes/dedetizacao.json cores do cenário e da interface, por arena
 scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com seed (determinística)
 scripts/view/renderer.gd    desenho em pixel art numa tela de 192 px de altura, ampliada sem suavizar
 scripts/game.gd             cena principal: toque/teclado, recorde, desenho
+scripts/tutorial.gd         dicas da primeira partida (quando aparecem e o passo salvo)
 tests/sim_test.gd           testes da simulação sem gráficos
 art/                        pixel art 16 bits (gerada por tools/gen_pixel_art.py, CC0)
 audio/                      efeitos e música (gerados por tools/gen_audio.py, CC0; ver CREDITOS.md)

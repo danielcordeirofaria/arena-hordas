@@ -1,5 +1,15 @@
 {
-  "_comment": "Dificuldade por horda. Todas as pragas aparecem desde a horda 1 (walker = Barata, hopper = Pulga, armored = Besouro, roller = Tatuzinho-bola). 'hordes' lista quantas de cada tipo entram nas primeiras hordas; depois da ultima, cada horda ganha mais uma praga, na ordem de 'extra.order', ate 'extra.max_total'. Velocidade e intervalo so mudam a cada 'every' hordas (degraus nas hordas 10, 20, 30...): speed = velocidade das pragas, interval = segundos entre uma entrada e outra. A ordem de entrada e sorteada com a seed.",
+  "_comment": "Dificuldade por horda. Cada horda tem uma barra: cada praga eliminada enche 'points' (em rules.json) e a horda acaba quando a barra enche. 'goal' = pontos para encher a barra (start na horda 1, mais 'step' a cada horda, sem teto). 'on_screen' = quantas pragas ficam na arena ao mesmo tempo: quando uma sai, outra entra (start, mais 'step' a cada 'every' hordas, ate 'max'). 'hordes' = peso de cada tipo no sorteio da proxima praga (walker = Barata, hopper = Pulga, armored = Besouro, roller = Tatuzinho-bola); depois da ultima linha, vale a ultima. Velocidade e intervalo so mudam a cada 'every' hordas (degraus nas hordas 10, 20, 30...): speed = velocidade das pragas, interval = segundos ate entrar a praga que repoe a que saiu. O sorteio usa a seed.",
+  "goal": {
+    "start": 5,
+    "step": 1
+  },
+  "on_screen": {
+    "start": 4,
+    "step": 1,
+    "every": 5,
+    "max": 7
+  },
   "hordes": [
     {
       "walker": 2,
@@ -73,14 +83,5 @@
     "step": 0.4,
     "every": 10,
     "min": 1.8
-  },
-  "extra": {
-    "order": [
-      "walker",
-      "hopper",
-      "armored",
-      "walker"
-    ],
-    "max_total": 20
   }
 }

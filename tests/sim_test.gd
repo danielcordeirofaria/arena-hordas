@@ -250,13 +250,16 @@ func _init() -> void:
 	idle(sim, 130)
 	sim.bumbo_uses = 0
 	sim.bumbo_timer = 0.0
-	sim.spawn_queue.clear()
+	sim.progress = sim.goal
 	sim.pests.clear()
 	idle(sim, 1)
 	check(sim.intermission > 0.0, "horda terminou")
 	idle(sim, 60 * 4)
 	check(sim.horde == 2 and sim.bumbo_uses == 0, "horda nova não enche o Bumbo (%d)" % sim.bumbo_uses)
 	sim.intermission = 999.0
+	# Sem jogador na arena: as pragas não acabam a partida enquanto o Bumbo recarrega.
+	sim.player.alive = false
+	sim.player.respawn = 1e9
 	idle(sim, int(60 * float(sim.rules.bumbo_recharge_time)) - 60 * 4 - 10)
 	check(sim.bumbo_uses == 0 and sim.bumbo_charge() > 0.9, "quase carregado (%.2f)" % sim.bumbo_charge())
 	idle(sim, 20)
@@ -271,7 +274,7 @@ func _init() -> void:
 	check(sim.arena_for_horde(1) == 0 and sim.arena_for_horde(2) == 1 and sim.arena_for_horde(n_ar + 1) == 0, "uma arena por horda, em ciclo")
 	sim.horde = 1
 	sim.intermission = 0.0
-	sim.spawn_queue.clear()
+	sim.progress = sim.goal
 	sim.pests.clear()
 	idle(sim, 1)
 	check(sim.transition > 0.0 and sim.arena_index == 0, "cortina começou a fechar na arena antiga")
@@ -568,7 +571,6 @@ func _init() -> void:
 	sim.poisons.append({"id": 99, "x": sim.player.x, "y": sim.player.y, "w": 0.6, "h": 0.8, "vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": true, "gone": false})
 	sim.horde = 1
 	sim.intermission = 0.0
-	sim.spawn_queue = ["walker"]
 	sim.spawn_timer = 99.0
 	idle(sim, 1)
 	check(sim.lives == lives_before + 1 and sim.poison_count == 0, "5º veneno deu vida (%d -> %d)" % [lives_before, sim.lives])
@@ -618,13 +620,18 @@ func _init() -> void:
 	for kk in ["walker", "hopper", "armored", "roller"]:
 		if int(hp1.kinds.get(kk, 0)) < 1:
 			all_kinds = false
-	check(all_kinds, "horda 1 já tem barata, pulga, besouro e tatuzinho")
+	check(all_kinds, "horda 1 já sorteia barata, pulga, besouro e tatuzinho")
+	check(int(hp1.goal) == 5 and int(hp1.on_screen) == 4, "horda 1: barra de 5 pontos e 4 pragas na arena")
 	var growing := true
-	for hn in range(1, 16):
-		if sim.horde_plan(hn + 1).count <= sim.horde_plan(hn).count:
+	var never_less := true
+	for hn in range(1, 60):
+		if sim.horde_plan(hn + 1).goal <= sim.horde_plan(hn).goal:
 			growing = false
-	check(growing, "da horda 1 à 16 cada horda tem mais pragas que a anterior")
-	check(sim.horde_plan(40).count == 20, "quantidade para em 20 pragas")
+		if sim.horde_plan(hn + 1).on_screen < sim.horde_plan(hn).on_screen:
+			never_less = false
+	check(growing, "a barra pede mais pontos a cada horda, sem parar")
+	check(never_less and sim.horde_plan(6).on_screen == 5, "pragas na arena nunca diminuem e sobem a cada 5 hordas")
+	check(sim.horde_plan(80).on_screen == 7, "no máximo 7 pragas na arena ao mesmo tempo")
 	var same_block := true
 	for hn in range(1, 10):
 		if sim.horde_plan(hn).speed != sim.horde_plan(1).speed or sim.horde_plan(hn).interval != sim.horde_plan(1).interval:
@@ -637,12 +644,45 @@ func _init() -> void:
 		and sim.horde_plan(30).speed > sim.horde_plan(29).speed, "velocidade sobe nas hordas 10, 20 e 30")
 	check(sim.horde_plan(10).interval < sim.horde_plan(9).interval, "entradas mais seguidas a partir da horda 10")
 	check(is_equal_approx(sim.horde_plan(80).speed, 2.5) and is_equal_approx(sim.horde_plan(80).interval, 1.8), "teto de velocidade e intervalo")
+
+	print("Barra da horda: pragas sempre na arena e horda acaba quando a barra enche")
 	sim = new_sim()
-	idle(sim, 60 * 3)
-	var queued := {}
-	for kk in sim.spawn_queue + sim.pests.map(func(q): return q.kind):
-		queued[kk] = int(queued.get(kk, 0)) + 1
-	check(queued.size() == 4 and sim.spawn_queue.size() + sim.pests.size() == 5, "horda 1 solta as 4 pragas (%s)" % [queued])
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var most := 0
+	for t in range(60 * 30):
+		sim.step({})
+		most = maxi(most, sim.pests_in_play())
+	check(sim.horde == 1 and sim.pests_in_play() == 4 and most == 4, "horda 1 mantém 4 pragas na arena (máx. %d)" % most)
+	var kick_me: Dictionary = sim.pests[0]
+	kick_me.state = "flipped"
+	kick_me.timer = 99.0
+	sim._kick(kick_me, 1.0)
+	check(sim.progress == int(sim.rules.pests[kick_me.kind].points), "praga chutada enche a barra (%d/%d)" % [sim.progress, sim.goal])
+	check(sim.pests_in_play() == 3, "a chutada sai da conta")
+	idle(sim, int(60 * sim.spawn_interval) + 10)
+	check(sim.pests_in_play() == 4, "outra praga entra no lugar")
+	sim = new_sim()
+	sim.intermission = 999.0
+	var beetle := place_pest(sim, "armored", 4.0, 11.0, 1)
+	sim._reward(beetle)
+	check(sim.progress == 2, "besouro vale 2 pontos")
+	sim = new_sim()
+	idle(sim, 60 * 8)
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	check(sim.pests_in_play() > 0, "pragas na arena antes de encher")
+	sim.progress = sim.goal - 1
+	var last_one: Dictionary = sim.pests[0]
+	last_one.state = "flipped"
+	last_one.timer = 99.0
+	sim._kick(last_one, 1.0)
+	idle(sim, 1)
+	check(sim.cleared and sim.pests.all(func(q): return q.state == "kicked"), "barra cheia: as pragas que sobraram fogem")
+	idle(sim, 60 * 2)
+	check(sim.intermission > 0.0 or sim.horde == 2, "horda acaba quando o chute sai da tela")
+	idle(sim, 60 * 5)
+	check(sim.horde == 2 and sim.progress == 0 and sim.goal == 6, "horda 2 começa com a barra vazia e pede 6 pontos")
 
 	print("Mesma seed e mesmos toques = mesma partida")
 	var s1 := run_bot(42)
@@ -656,7 +696,9 @@ func _init() -> void:
 		sim.intermission = 0.0
 		sim.horde = 6
 		sim.horde_speed = 1.8
-		sim.spawn_queue = ["walker", "hopper", "armored", "roller", "hopper", "armored"]
+		sim.mix = {"walker": 1, "hopper": 1, "armored": 1, "roller": 1}
+		sim.on_screen = 6
+		sim.goal = 9999
 		sim.spawn_interval = 1.0
 		sim.player.alive = false
 		sim.player.respawn = 1e9
@@ -669,6 +711,46 @@ func _init() -> void:
 				if q.state == "pipe" and q.timer > float(sim.rules.pipe_time) - 0.02:
 					drained += 1
 		check(sim.pests.size() == 6 and drained > 0, "%s: 6 pragas na arena, %d passagens por ralos em 1 min" % [sim.arena.name, drained])
+
+	print("Tutorial: dicas na ordem, só na primeira vez")
+	var tut := Tutorial.new(0)
+	tut.start()
+	check(tut.active() and tut.showing == 0, "primeira partida abre a dica de controles")
+	check(not tut.dismiss(), "a dica não fecha antes de dar tempo de ler")
+	tut.tick(1.0)
+	check(tut.dismiss() and not tut.active(), "a dica fecha com um toque")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 10)
+	check(not tut.update(sim), "sem praga na arena, nenhuma dica nova")
+	var tp := place_pest(sim, "walker", 6.0, 5.0, 1)
+	check(tut.update(sim) and tut.showing == 1 and tut.target_pest == tp, "praga andando abre a dica de bater por baixo")
+	tut.tick(1.0)
+	tut.dismiss()
+	tp.state = "flipped"
+	check(tut.update(sim) and tut.showing == 2, "praga virada abre a dica de chutar")
+	tut.tick(1.0)
+	tut.dismiss()
+	sim.events.append({"type": "kick", "combo": 1})
+	check(tut.update(sim) and tut.showing == 3, "primeiro chute abre a dica de cuidado e Bumbo")
+	tut.tick(1.0)
+	tut.dismiss()
+	check(tut.finished() and tut.step == Tutorial.DONE, "tutorial terminado")
+	var again := Tutorial.new(tut.step)
+	again.start()
+	check(not again.active() and not again.update(sim), "na partida seguinte não aparece mais")
+	var skip := Tutorial.new(1)
+	sim.events.append({"type": "kick", "combo": 1})
+	check(skip.update(sim) and skip.showing == 3 and skip.step == Tutorial.DONE,
+		"quem chuta antes de ver as dicas pula direto para a última")
+	var tb := Tutorial.bumbo_cell(sim)
+	check(sim.cell(tb.x, tb.y) == "B", "a seta acha o Bumbo da arena")
+
+	print("Som do chute sobe de tom no combo")
+	var game_script := load("res://scripts/game.gd")
+	check(is_equal_approx(game_script.combo_pitch(1), 1.0), "1ª praga com o tom normal")
+	check(game_script.combo_pitch(3) > game_script.combo_pitch(2), "cada praga do combo mais aguda")
+	check(game_script.combo_pitch(50) <= 1.8, "o tom tem limite")
 
 	print("Partida longa com jogador automático, sem erros")
 	print("  ", run_bot(7, 60 * 60 * 6))
