@@ -12,11 +12,13 @@ var ci: CanvasItem
 var tex := {}
 var glyph_index := {}
 var glyph_width: Array = []
+## Personagem escolhido (nome do arquivo em art/).
+var hero := "zeca"
 
 
 func _init(p_theme: Dictionary) -> void:
 	theme = p_theme
-	for key in ["zeca", "barata", "pulga", "besouro", "tatu", "veneno", "bumbo", "coracao", "som", "fonte"]:
+	for key in ["zeca", "theo", "luna", "nina", "barata", "pulga", "besouro", "tatu", "veneno", "bumbo", "coracao", "som", "fonte"]:
 		tex[key] = load("res://art/%s.png" % key)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/fonte.json"))
 	var chars := String(meta.chars)
@@ -573,7 +575,7 @@ func _draw_player(sim: GameSim, origin: Vector2) -> void:
 	elif pl.moving:
 		var step := 4 if pl.running else 7
 		idx = 1 + (sim.tick / step) % 2
-	sprite("zeca", idx, 16, 16, foot + Vector2(0, 1), f < 0, flip_y)
+	sprite(hero, idx, 16, 16, foot + Vector2(0, 1), f < 0, flip_y)
 	if pl.running and pl.moving and pl.on_ground and not pl.dying:
 		# Risquinhos de velocidade atrás.
 		for i in range(3):
@@ -674,7 +676,7 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 	var mid := origin + Vector2(aw * 0.5, sim.height * T * 0.4)
 	if sim.combo >= 2 and sim.combo_timer > 0.0:
 		text(Vector2(origin.x, origin.y + 14), "COMBO x%d!" % sim.combo, accent, 1, aw)
-	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over:
+	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over and view.get("phase", "play") != "select":
 		var n := sim.upcoming_horde()
 		var bonus := n > 1 and (n - 1) % int(sim.rules.bonus_every_hordes) == 0
 		var bx := Rect2(mid.x - 60, mid.y - 22, 120, 52 if bonus else 42)
@@ -704,6 +706,8 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 			text(Vector2(bx.position.x, bx.position.y + 8), "Anúncio", accent, 2, bx.size.x)
 			text(Vector2(bx.position.x, bx.position.y + 34), "(simulado no protótipo)", text_col, 1, bx.size.x)
 			text(Vector2(bx.position.x, bx.position.y + 70), "Volta em %d s" % int(ceil(float(view.ad_left))), text_col, 1, bx.size.x)
+	elif phase == "select":
+		_draw_select(view)
 	elif phase == "over":
 		ci.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.1, 0.05, 0.15, 0.55))
 		var bx := Rect2(center - Vector2(100, 46), Vector2(200, 92))
@@ -737,3 +741,28 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 			_:
 				pts = PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(s, s * 0.7), pos + Vector2(-s, s * 0.7)])
 		ci.draw_colored_polygon(pts, Color(1, 1, 1, 0.95 if pressed else 0.8))
+
+
+## Tela de escolher o personagem: um cartão por personagem, com nome.
+func _draw_select(view: Dictionary) -> void:
+	var vp: Vector2 = view.size
+	var ol := c("outline")
+	ci.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.1, 0.05, 0.15, 0.7))
+	var first: Rect2 = view.hero_rects[0]
+	text(Vector2(0, first.position.y - 26), "Escolha quem vai dedetizar", Color(1, 0.85, 0.3), 1, vp.x)
+	var heroes: Array = theme.heroes
+	for i in range(heroes.size()):
+		var h: Dictionary = heroes[i]
+		var r: Rect2 = view.hero_rects[i]
+		var sel: bool = i == int(view.hero_index)
+		var col := Color.html(String(h.color))
+		frame(r.grow(2) if sel else r, col.lightened(0.55) if sel else Color(0.93, 0.95, 0.98), col if sel else ol)
+		# Personagem em tamanho dobrado, andando quando está selecionado.
+		var t := Time.get_ticks_msec() / 160
+		var idx := 1 + t % 2 if sel else 0
+		var foot := Vector2(r.get_center().x, r.position.y + 42)
+		var tx: Texture2D = tex[String(h.id)]
+		ci.draw_texture_rect_region(tx, Rect2(foot - Vector2(16, 32), Vector2(32, 32)),
+			Rect2(idx * 16, 0, 16, 16))
+		text(Vector2(r.position.x, r.position.y + r.size.y - 13), String(h.name), Color.html("#2b1d3a"), 1, r.size.x, false)
+	text(Vector2(0, first.end.y + 12), "Toque no personagem para começar", Color.WHITE, 1, vp.x)

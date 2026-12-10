@@ -92,7 +92,30 @@ LEGS = {
 }
 
 
-def zeca(pose, dead=False):
+# Personagens jogáveis: mesmo corpo, cores e cabelo diferentes.
+# "hair" troca o começo (colunas 0-3) de algumas linhas: cabelo comprido
+# ou rabo de cavalo saindo do boné, nas costas (o desenho olha para a direita).
+HEROES = {
+    "zeca": {"pal": {}, "hair": {}},
+    "theo": {
+        "pal": {"B": "#e8443a", "b": "#a82a24", "L": "#ff9a90", "O": "#2ec4b6", "o": "#1a8a80",
+                "N": "#2a2230", "S": "#c98a5a", "s": "#a0663c", "p": "#e0705a"},
+        "hair": {},
+    },
+    "luna": {
+        "pal": {"B": "#9b5cf0", "b": "#6a3cc0", "L": "#c8a8ff", "O": "#ff6fae", "o": "#c94a85",
+                "N": "#f2c94c"},
+        "hair": {5: "..KN", 6: ".KNN", 7: ".KNN", 8: ".KNN", 9: ".KNN", 10: "..KN"},
+    },
+    "nina": {
+        "pal": {"B": "#ffd23a", "b": "#c99a1a", "L": "#fff0a0", "O": "#5cc94a", "o": "#3a8a2e",
+                "N": "#d8662a", "S": "#e8b084", "s": "#c48a5e", "Y": "#ff5fa2"},
+        "hair": {5: ".KNK", 6: "KNNN", 7: ".KKN"},
+    },
+}
+
+
+def zeca(pose, dead=False, hero="zeca"):
     rows = ZECA_TOP[:14] + LEGS[pose]
     if pose == "jump":
         # Braço para cima segurando o bico.
@@ -102,7 +125,10 @@ def zeca(pose, dead=False):
         rows = swap(rows, 7, "..KNSSSSKSKSK...")
         rows = swap(rows, 8, "..KNSSSSSKSSK...")
         rows = swap(rows, 10, "....KKSSKKKK....")
-    return grid(rows)
+    h = HEROES[hero]
+    for i, prefix in h["hair"].items():
+        rows = swap(rows, i, prefix + rows[i][4:])
+    return grid(rows, h["pal"])
 
 
 # ---------------------------------------------------------------- barata (16x12)
@@ -437,8 +463,9 @@ def font():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    frames = [zeca("idle"), zeca("walk1"), zeca("walk2"), zeca("jump"), zeca("idle", dead=True)]
-    sheet(frames).save(os.path.join(OUT, "zeca.png"))
+    for hero in HEROES:
+        frames = [zeca(p, hero=hero) for p in ("idle", "walk1", "walk2", "jump")] + [zeca("idle", True, hero)]
+        sheet(frames).save(os.path.join(OUT, "%s.png" % hero))
     roaches = []
     for v in ROACH_VARIANTS:
         roaches += [roach(v, 0), roach(v, 1)]
