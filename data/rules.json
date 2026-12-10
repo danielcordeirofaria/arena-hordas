@@ -48,6 +48,9 @@
     "speed": 2.4,
     "width": 0.6,
     "height": 0.8,
+    "bump_jump": 10.0,
+    "bump_hop_speed": 5.0,
+    "_bump": "Bater por baixo do piso onde a garrafa esta faz ela pular (bump_jump) e andar bump_hop_speed casas/s para o lado em que ia ate pousar.",
     "collect": 5,
     "reward": "life"
   },

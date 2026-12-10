@@ -328,6 +328,14 @@ func _bump(c: int, r: int) -> void:
 				_recover(p)
 		return
 	events.append({"type": "bump", "c": c, "r": r})
+	# Garrafa de veneno em cima do piso golpeado: dá um pulo para a frente.
+	for it in poisons:
+		if not it.on_ground or absf(it.y + it.h - r) > 0.1:
+			continue
+		if absf(wrap_dx(it.x + it.w * 0.5, c + 0.5)) < 1.0:
+			it.vy = -float(rules.poison.bump_jump)
+			it.on_ground = false
+			it.hopping = true
 	for p in pests:
 		if not (p.state in ["walk", "flipped", "ball"]) or not p.on_ground:
 			continue
@@ -840,6 +848,7 @@ func _update_poisons() -> void:
 			var it := {
 				"id": next_id, "x": 0.0, "y": 0.0, "w": float(pr.width), "h": float(pr.height),
 				"vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": false, "gone": false,
+				"hopping": false,
 			}
 			_place_at_entry(it, _random_entry())
 			poisons.append(it)
@@ -857,13 +866,17 @@ func _update_poisons() -> void:
 			if absf(dx) < (it.w + p.w) * 0.5 and signf(dx) == it.dir:
 				it.dir = -it.dir
 				break
-		it.vx = it.dir * float(pr.speed)
+		# No pulo depois de uma batida por baixo, vai mais rápido para a frente.
+		var hop: bool = it.get("hopping", false)
+		it.vx = it.dir * float(pr.bump_hop_speed if hop else pr.speed)
 		# Some ao passar por um ralo.
 		if _over_drain(it):
 			it.gone = true
 			continue
 		it.vy = minf(it.vy + g * DT, float(rules.max_fall_speed))
 		_move_body(it, false)
+		if hop and it.on_ground and it.vy >= 0.0:
+			it.hopping = false
 	if player.alive:
 		var pcx: float = player.x + player.w * 0.5
 		var pcy: float = player.y + player.h * 0.5

@@ -589,6 +589,31 @@ func _init() -> void:
 	idle(sim, 60)
 	check(bottle.dir == -1 and bottle.x < 8.5, "garrafa bateu na barata e virou (x=%.1f)" % bottle.x)
 
+	print("Bater embaixo da garrafa faz ela pular para a frente")
+	sim = new_sim()
+	sim.intermission = 999.0
+	sim.poison_timer = 999.0
+	idle(sim, 10)
+	sim.player.x = 4.2
+	var hop_bottle := {"id": 97, "x": 4.3, "y": 5.0 - 0.8, "w": 0.6, "h": 0.8, "vx": 0.0, "vy": 0.0, "dir": 1, "on_ground": true, "gone": false, "hopping": false}
+	sim.poisons.append(hop_bottle)
+	var hb0: float = hop_bottle.x
+	var highest: float = hop_bottle.y
+	sim.step({"jump": true, "jump_pressed": true})
+	var was_up := false
+	var hb1 := hb0
+	for t in range(90):
+		sim.step({"jump": true})
+		highest = minf(highest, hop_bottle.y)
+		if not hop_bottle.on_ground:
+			was_up = true
+		elif was_up:
+			hb1 = hop_bottle.x
+			break
+	check(highest < 5.0 - 0.8 - 0.5, "garrafa subiu (%.2f casas)" % (5.0 - 0.8 - highest))
+	check(hb1 - hb0 > 1.2 and hop_bottle.dir == 1, "pulou para a frente, no sentido em que andava (%.2f casas)" % (hb1 - hb0))
+	check(hop_bottle.on_ground and not hop_bottle.hopping, "pousou e voltou a andar normal")
+
 	print("Cada arena tem dois ralos, um em cada canto do chão")
 	for ar in load_arenas():
 		var dr: Array = ar.drains
