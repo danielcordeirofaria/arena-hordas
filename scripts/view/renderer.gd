@@ -659,22 +659,17 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 		var px := 1 + roundf((pw - tw) * 0.5)
 		sprite("veneno", 0, 10, 14, Vector2(px + 5, top + 72))
 		text(Vector2(px + 12, top + 59), ptxt, text_col)
+		_draw_progress(sim, Rect2(1, top + 78, pw, 26))
 	if rw > 30:
-		frame(Rect2(rx, top, rw, 40), light, ol)
+		# Moedas ficam guardadas na simulação, mas fora da tela por enquanto.
+		frame(Rect2(rx, top, rw, 26), light, ol)
 		text(Vector2(rx, top + 2), "TEMPO", text_col, 1, rw)
-		text(Vector2(rx, top + 12), short_time(sim.elapsed_seconds()), accent, 1, rw)
-		var coin_text := str(sim.coins)
-		var cw := 7 + 2 + text_width(coin_text)
-		var cx := rx + roundf((rw - cw) * 0.5)
-		ci.draw_circle(Vector2(cx + 3, top + 30), 4, ol)
-		ci.draw_circle(Vector2(cx + 3, top + 30), 3, Color(1, 0.8, 0.2))
-		rect(cx + 2, top + 28, 1, 3, Color(1, 0.95, 0.6))
-		text(Vector2(cx + 9, top + 24), coin_text, Color(1, 0.85, 0.3))
+		text(Vector2(rx, top + 13), short_time(sim.elapsed_seconds()), accent, 1, rw)
 		var rec: Dictionary = view.record
 		if int(rec.horde) > 0:
-			frame(Rect2(rx, top + 44, rw, 30), light, ol)
-			text(Vector2(rx, top + 46), "RECORDE" if rw >= 44 else "REC.", text_col, 1, rw)
-			text(Vector2(rx, top + 58), "H%d %s" % [rec.horde, short_time(float(rec.time))], accent, 1, rw)
+			frame(Rect2(rx, top + 30, rw, 30), light, ol)
+			text(Vector2(rx, top + 32), "RECORDE" if rw >= 44 else "REC.", text_col, 1, rw)
+			text(Vector2(rx, top + 44), "H%d %s" % [rec.horde, short_time(float(rec.time))], accent, 1, rw)
 
 	var mid := origin + Vector2(aw * 0.5, sim.height * T * 0.4)
 	if sim.combo >= 2 and sim.combo_timer > 0.0:
@@ -809,6 +804,28 @@ func _draw_tutorial(sim: GameSim, view: Dictionary) -> void:
 		ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-6, 8 * sd), tip + Vector2(6, 8 * sd)]), ol)
 		ci.draw_rect(stem, Color(1, 0.85, 0.3))
 		ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 2 * sd), tip + Vector2(-4, 7 * sd), tip + Vector2(4, 7 * sd)]), Color(1, 0.85, 0.3))
+
+
+## Barra da horda: enche a cada praga eliminada; cheia, a horda acaba.
+func _draw_progress(sim: GameSim, r: Rect2) -> void:
+	var ol := c("outline")
+	var accent := c("panel_accent")
+	frame(r, c("panel_light"), ol)
+	var full := sim.cleared or (sim.intermission > 0.0 and sim.horde > 0)
+	var label := "%d/%d" % [sim.progress if not full else sim.goal, sim.goal]
+	text(Vector2(r.position.x, r.position.y + 2), label, c("panel_text"), 1, r.size.x)
+	var bar := Rect2(r.position.x + 4, r.position.y + 15, r.size.x - 8, 7)
+	rect(bar.position.x - 1, bar.position.y - 1, bar.size.x + 2, bar.size.y + 2, ol)
+	rect(bar.position.x, bar.position.y, bar.size.x, bar.size.y, Color(0.12, 0.08, 0.18))
+	var k := 1.0 if full else sim.progress_ratio()
+	var fill := roundf(bar.size.x * k)
+	if fill > 0.0:
+		# Cheia, a barra pisca enquanto a horda acaba.
+		var col := accent
+		if full and (sim.tick / 6) % 2 == 0:
+			col = Color(1, 0.95, 0.6)
+		rect(bar.position.x, bar.position.y, fill, bar.size.y, col)
+		rect(bar.position.x, bar.position.y, fill, 2, col.lightened(0.35))
 
 
 ## Tela de escolher o personagem: um cartão por personagem, com nome.

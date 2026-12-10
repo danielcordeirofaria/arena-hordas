@@ -29,7 +29,14 @@ var bumbo_timer := 0.0
 var shake := 0.0
 var game_over := false
 var intermission := 0.0
-var spawn_queue: Array = []
+## Barra da horda: pontos feitos e quantos a horda pede para encher.
+var progress := 0
+var goal := 5
+## Quantas pragas a horda mantém na arena ao mesmo tempo e o peso de cada tipo no sorteio.
+var on_screen := 4
+var mix: Dictionary = {}
+## A barra encheu: as pragas que sobraram fugiram e a horda acaba quando os chutes saírem da tela.
+var cleared := false
 var spawn_timer := 0.0
 var spawn_interval := 4.0
 var horde_speed := 1.0
@@ -676,7 +683,8 @@ func _kick(p: Dictionary, dx: float) -> void:
 	_reward(p)
 
 
-## Moedas e combo por praga eliminada.
+## Praga eliminada: enche a barra da horda (os pontos de cada tipo ficam em
+## rules.json) e conta o combo.
 func _reward(p: Dictionary) -> void:
 	if combo_timer > 0.0:
 		combo += 1
@@ -684,34 +692,31 @@ func _reward(p: Dictionary) -> void:
 		combo = 1
 	combo_timer = float(rules.combo_window)
 	coins += combo
+	var pts := int(rules.pests[p.kind].get("points", 1))
+	if not cleared:
+		progress = mini(goal, progress + pts)
 	_add_fx("star", p.x + p.w * 0.5, p.y + p.h * 0.5)
-	_add_fx("text", p.x + p.w * 0.5, p.y - 0.2, "+%d" % combo, 0.9)
-	events.append({"type": "kick", "combo": combo})
+	_add_fx("text", p.x + p.w * 0.5, p.y - 0.2, "+%d" % pts, 0.9)
+	events.append({"type": "kick", "combo": combo, "points": pts})
 
 
 # ---------------------------------------------------------------- hordas
 
-## Quantas pragas de cada tipo, velocidade e intervalo de entrada da horda n.
-## A quantidade cresce a cada horda; velocidade e intervalo só mudam em degraus.
+## Plano da horda n: pontos para encher a barra (sobem a cada horda), quantas
+## pragas ficam na arena ao mesmo tempo, peso de cada tipo no sorteio,
+## velocidade e intervalo entre entradas (estes dois só mudam em degraus).
 func horde_plan(n: int) -> Dictionary:
 	var list: Array = hordes_data.hordes
 	var kinds: Dictionary = (list[clampi(n, 1, list.size()) - 1] as Dictionary).duplicate()
-	var count := 0
-	for k in kinds:
-		count += int(kinds[k])
-	var ex: Dictionary = hordes_data.extra
-	var order: Array = ex.order
-	var extra := mini(maxi(0, n - list.size()), maxi(0, int(ex.max_total) - count))
-	for i in range(extra):
-		var kind := String(order[i % order.size()])
-		kinds[kind] = int(kinds.get(kind, 0)) + 1
-	count += extra
+	var gl: Dictionary = hordes_data.goal
+	var os: Dictionary = hordes_data.on_screen
 	var sp: Dictionary = hordes_data.speed
 	var iv: Dictionary = hordes_data.interval
 	var sl := n / maxi(1, int(sp.every))
 	var il := n / maxi(1, int(iv.every))
 	return {
-		"count": count,
+		"goal": int(gl.start) + int(gl.step) * (maxi(n, 1) - 1),
+		"on_screen": mini(int(os.max), int(os.start) + int(os.step) * ((maxi(n, 1) - 1) / maxi(1, int(os.every)))),
 		"kinds": kinds,
 		"speed": minf(float(sp.max), float(sp.start) + float(sp.step) * sl),
 		"interval": maxf(float(iv.min), float(iv.start) - float(iv.step) * il),
@@ -723,22 +728,40 @@ func _start_horde(n: int) -> void:
 	var plan := horde_plan(n)
 	horde_speed = plan.speed
 	spawn_interval = plan.interval
-	spawn_queue.clear()
-	for k in plan.kinds:
-		for i in range(int(plan.kinds[k])):
-			spawn_queue.append(k)
-	# Ordem de entrada sorteada com a seed (Fisher-Yates).
-	for i in range(spawn_queue.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = spawn_queue[i]
-		spawn_queue[i] = spawn_queue[j]
-		spawn_queue[j] = tmp
+	goal = plan.goal
+	on_screen = plan.on_screen
+	mix = plan.kinds
+	progress = 0
+	cleared = false
 	spawn_timer = 0.3
 	var every := int(rules.bonus_every_hordes)
 	if n > 1 and (n - 1) % every == 0:
 		lives = mini(lives + 1, int(rules.max_lives))
 		events.append({"type": "bonus"})
 	events.append({"type": "horde_start", "horde": n})
+
+
+## Sorteia o tipo da próxima praga com os pesos da horda (sempre com a seed).
+func _pick_kind() -> String:
+	var total := 0
+	for k in mix:
+		total += int(mix[k])
+	var roll := rng.randi_range(1, maxi(1, total))
+	for k in mix:
+		roll -= int(mix[k])
+		if roll <= 0:
+			return String(k)
+	return "walker"
+
+
+## Pragas que ainda contam na arena (as chutadas já saíram do jogo).
+func pests_in_play() -> int:
+	return pests.filter(func(p): return p.state != "kicked" and p.state != "gone").size()
+
+
+## 0 a 1: quanto da barra da horda já encheu.
+func progress_ratio() -> float:
+	return clampf(float(progress) / float(maxi(1, goal)), 0.0, 1.0)
 
 
 func _update_horde() -> void:
@@ -749,17 +772,24 @@ func _update_horde() -> void:
 		return
 	if horde == 0:
 		return
-	if not spawn_queue.is_empty():
-		spawn_timer -= DT
-		if spawn_timer <= 0.0:
-			_spawn_pest(spawn_queue.pop_front())
-			spawn_timer = spawn_interval
-		return
-	var active := pests.filter(func(p): return p.state != "kicked")
-	if active.size() == 1 and not active[0].last:
-		active[0].last = true
-		active[0].angry = true
-		active[0].speed *= float(rules.last_pest_speed_mult)
+	if not cleared:
+		if progress >= goal:
+			# Barra cheia: as pragas que sobraram fogem e a horda termina.
+			cleared = true
+			for p in pests:
+				if p.state != "kicked":
+					_add_fx("dust", p.x + p.w * 0.5, p.y + p.h - 0.1)
+					p.state = "gone"
+			pests = pests.filter(func(p): return p.state != "gone")
+			events.append({"type": "horde_full", "horde": horde})
+		else:
+			# Sempre o mesmo número de pragas: quando uma sai, outra entra.
+			if pests_in_play() < on_screen:
+				spawn_timer -= DT
+				if spawn_timer <= 0.0:
+					_spawn_pest(_pick_kind())
+					spawn_timer = spawn_interval
+			return
 	if pests.is_empty():
 		intermission = float(rules.intermission_time)
 		events.append({"type": "horde_clear", "horde": horde})
@@ -856,10 +886,7 @@ func _collect_poison() -> void:
 		return
 	poison_count = 0
 	if String(pr.reward) == "skip_horde" and horde > 0 and intermission <= 0.0:
-		spawn_queue.clear()
-		for p in pests:
-			if p.state != "kicked":
-				_kick(p, 1.0)
+		progress = goal
 		events.append({"type": "poison_reward", "reward": "skip_horde"})
 	else:
 		lives = mini(lives + 1, int(rules.max_lives))
