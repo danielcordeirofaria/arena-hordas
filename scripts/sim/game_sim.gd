@@ -312,8 +312,13 @@ func _bump(c: int, r: int) -> void:
 		shake = float(rules.bumbo_shake_time)
 		events.append({"type": "bumbo"})
 		for p in pests:
-			if p.state == "walk" and p.on_ground:
+			if not p.on_ground:
+				continue
+			if p.state == "walk":
 				_hit_pest(p, true)
+			elif p.state == "flipped" or p.state == "ball":
+				# O Bumbo também desvira quem estava virado (e desenrola o tatuzinho).
+				_recover(p)
 		return
 	events.append({"type": "bump", "c": c, "r": r})
 	for p in pests:
@@ -414,7 +419,7 @@ func _spawn_pest(kind: String) -> void:
 		"state": "walk", "timer": 0.0,
 		"hop_timer": float(k.get("hop_interval", 0.0)),
 		"angry": false, "last": false,
-		"cooldown": 0.0, "rolled_over": [], "level": 0,
+		"cooldown": 0.0, "rolled_over": [], "level": 0, "stagger": 0.0,
 		"base_speed": horde_speed * float(k.speed_mult),
 	}
 	_place_at_entry(p, _random_entry())
@@ -434,6 +439,8 @@ func _hit_pest(p: Dictionary, from_bumbo: bool) -> void:
 		p.angry = true
 		p.speed *= float(rules.pests[p.kind].get("angry_speed_mult", 1.0))
 		p.vy = -5.0
+		p.on_ground = false
+		p.stagger = float(rules.pests[p.kind].get("stagger_time", 0.0))
 		events.append({"type": "angry"})
 		return
 	p.state = "flipped"
@@ -464,6 +471,11 @@ func _update_pests() -> void:
 						var dist: float = float(k.hop_tiles[mini(int(p.level), k.hop_tiles.size() - 1)])
 						var air := 2.0 * float(k.hop_speed) / g - DT
 						p.vx = p.dir * dist / air
+				elif float(p.get("stagger", 0.0)) > 0.0:
+					# Besouro levou a 1a batida: pula para trás, fica parado um
+					# instante e depois volta a andar para a frente.
+					p.stagger -= DT
+					p.vx = -p.dir * float(k.get("stagger_back_speed", 5.0)) if not p.on_ground else 0.0
 				else:
 					p.vx = p.dir * p.speed
 				# Passou por cima de um ralo: entra nele. A pulga também entra se
@@ -478,7 +490,7 @@ func _update_pests() -> void:
 					_move_body(p, true)
 					# Bateu de lado num obstáculo: vira para o outro lado.
 					# No ar ela segue na mesma direção; só vira se encostar em algo.
-					if wanted != 0.0 and p.vx == 0.0:
+					if wanted != 0.0 and p.vx == 0.0 and float(p.get("stagger", 0.0)) <= 0.0:
 						p.dir = -p.dir
 			"flipped", "ball":
 				p.vx = 0.0

@@ -118,6 +118,29 @@ func _init() -> void:
 	jump(sim, 30)
 	check(p.state == "flipped", "segundo golpe vira (estado=%s)" % p.state)
 
+	print("Blindado pula para trás na 1a batida, para e segue em frente")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 10)
+	sim.player.x = 4.2
+	p = place_pest(sim, "armored", 4.4, 5.0, 1)
+	p.speed = 0.0
+	sim.step({"jump": true, "jump_pressed": true})
+	for i in range(30):
+		if p.angry:
+			break
+		sim.step({"jump": true})
+	var sx0: float = p.x
+	check(p.state == "walk" and p.stagger > 0.0, "levou a 1a batida e ficou atordoado")
+	p.speed = 2.0
+	idle(sim, 20)
+	var sx1: float = p.x
+	check(sx1 < sx0 - 0.3 and p.dir == 1, "pulou para trás sem virar (%.2f -> %.2f)" % [sx0, sx1])
+	idle(sim, 15)
+	check(absf(p.x - sx1) < 0.01 and p.on_ground, "fica parado um instante")
+	idle(sim, int(60 * float(sim.rules.pests.armored.stagger_time)))
+	check(p.x > sx1 + 0.3 and p.dir == 1, "volta a andar para a frente (%.2f)" % p.x)
+
 	print("Bumbo vira todas as pragas apoiadas")
 	sim = new_sim()
 	sim.intermission = 999.0
@@ -129,6 +152,21 @@ func _init() -> void:
 	check(sim.bumbo_uses == 2, "Bumbo gastou um uso (%d)" % sim.bumbo_uses)
 	check(a.state == "flipped" and b.state == "flipped", "pragas do chão viraram")
 	check(c.state == "flipped", "praga apoiada numa plataforma também vira")
+
+	print("Bumbo desvira quem estava virado")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 10)
+	a = place_pest(sim, "walker", 1.0, 11.0, 1)
+	b = place_pest(sim, "roller", 13.0, 11.0, -1)
+	idle(sim, 2)
+	a.state = "flipped"
+	a.timer = 99.0
+	b.state = "ball"
+	b.timer = 99.0
+	jump(sim, 4)
+	check(a.state == "walk" and a.level == 1, "praga virada levantou, mais nervosa (%s)" % a.state)
+	check(b.state == "walk", "tatuzinho bola desenrolou (%s)" % b.state)
 
 	print("Praga de pé tira uma vida")
 	sim = new_sim()
