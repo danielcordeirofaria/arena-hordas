@@ -32,7 +32,8 @@
     "cozinha",
     "despensa",
     "porao",
-    "banheiro"
+    "banheiro",
+    "lavanderia"
   ],
   "bumbo_uses": 3,
   "_bumbo": "Usos maximos do Bumbo. Ele recarrega por tempo: ganha 1 uso a cada bumbo_recharge_time segundos, ate o maximo.",
@@ -110,5 +111,11 @@
   },
   "_nervosa": "Praga nervosa (levantou depois de virada, Besouro depois do 1o golpe) anda mais rapido e fica com cara de brava.",
   "stomp_bounce": 9.0,
+  "slippery": {
+    "_comment": "Arena com 'slippery': true (Lavanderia). No chao ou numa prateleira, o personagem ganha velocidade devagar (accel), freia devagar quando solta o botao (friction) e demora para virar (turn). No ar o controle e o normal. As pragas andam normal.",
+    "accel": 12.0,
+    "turn": 9.0,
+    "friction": 3.5
+  },
   "bumbo_recharge_time": 20.0
 }

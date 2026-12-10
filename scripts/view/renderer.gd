@@ -139,6 +139,7 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	if static_tex:
 		ci.draw_texture_rect(static_tex, Rect2(shake, vp), false)
 	_draw_tiles(sim, origin, bumped_cells(sim), true)
+	_draw_bubbles(sim, origin)
 	_draw_bumbo_charge(sim, origin)
 	_draw_shadows(sim, origin)
 	for p in sim.pests:
@@ -198,6 +199,12 @@ func _draw_backdrop(sim: GameSim, origin: Vector2) -> void:
 				var off := 8 if r % 2 == 1 else 0
 				for i in range(-1, 17):
 					rect(ox + i * T + off + 1, oy + r * 8 + 1, T - 2, 6, stripe)
+		"laundry":
+			# Azulejo grande, em losango claro.
+			for r in range(0, 12):
+				for i in range(0, 16):
+					if (r + i) % 2 == 0:
+						rect(ox + i * T + 1, oy + r * T + 1, T - 2, T - 2, stripe)
 		"tiles":
 			for r in range(0, 24):
 				for i in range(0, 32):
@@ -256,6 +263,37 @@ func _draw_backdrop(sim: GameSim, origin: Vector2) -> void:
 				rect(win.position.x, win.position.y, win.size.x, win.size.y, Color.html("#7f8fb3"))
 				rect(win.position.x + 15, win.position.y, 2, win.size.y, soft)
 			rect(ox, oy + 122, aw, 3, soft)
+		"laundry":
+			# Máquina de lavar com a janela redonda cheia de espuma.
+			var mx := ox + 147
+			var my := oy + 108
+			frame(Rect2(mx, my, 26, 30), Color.WHITE, ol)
+			rect(mx + 1, my + 1, 24, 6, Color.html("#dfe7f2"))
+			rect(mx + 3, my + 3, 6, 2, Color.html("#6f7f96"))
+			ci.draw_circle(Vector2(mx + 20, my + 4), 1.5, Color.html("#ff6b8a"))
+			var door := Vector2(mx + 13, my + 19)
+			ci.draw_circle(door, 8, Color.html("#8fa2bb"))
+			ci.draw_circle(door, 6, Color.html("#7cc4ff"))
+			ci.draw_circle(door + Vector2(-2, 2), 2, Color.WHITE)
+			ci.draw_circle(door + Vector2(2, 3), 1.5, Color.WHITE)
+			rect(door.x - 3, door.y - 4, 2, 1, Color(1, 1, 1, 0.8))
+			# Varal com meia, camiseta e toalhinha.
+			var ly := oy + 52
+			rect(ox + 6, ly, 98, 1, soft.darkened(0.25))
+			rect(ox + 5, ly - 2, 2, 6, soft.darkened(0.35))
+			rect(ox + 103, ly - 2, 2, 6, soft.darkened(0.35))
+			var clothes := [[16, 7, 11, "#ff8fa3"], [38, 14, 12, "#ffd84a"], [66, 8, 13, "#8fd0ff"], [86, 10, 9, "#b48cff"]]
+			for cl in clothes:
+				var cx0: float = ox + float(cl[0])
+				var col := Color.html(String(cl[3]))
+				frame(Rect2(cx0, ly + 1, float(cl[1]), float(cl[2])), col, col.darkened(0.3))
+				rect(cx0 + 1, ly, 1, 3, ol)
+				rect(cx0 + float(cl[1]) - 2, ly, 1, 3, ol)
+			# Bolhas de sabão paradas na parede.
+			for b in [[60, 22, 3], [196, 70, 4], [228, 30, 2], [120, 64, 2]]:
+				var bp := Vector2(ox + float(b[0]), oy + float(b[1]))
+				ci.draw_arc(bp, float(b[2]), 0, TAU, 12, Color(1, 1, 1, 0.9), 1)
+				rect(bp.x - 1, bp.y - 1, 1, 1, Color.WHITE)
 		"tiles":
 			# Espelho, toalha pendurada e um patinho.
 			var mir := Rect2(ox + 132, oy + 100, 26, 19)
@@ -326,6 +364,10 @@ func _draw_tiles(sim: GameSim, origin: Vector2, cells: Dictionary, only_listed: 
 						rect(x + i * 8, y + j * 8, 8, 8, Color.html(fl.a) if (col * 2 + i + j) % 2 == 0 else Color.html(fl.b))
 				rect(x, y, T, 3, Color.html(fl.edge))
 				rect(x, y, T, 1, ol)
+				if bd.has("foam"):
+					# Chão molhado: brilho de poça e espuma.
+					rect(x + 2 + (col * 5) % 7, y + 6 + (col % 3) * 2, 5, 1, Color(1, 1, 1, 0.75))
+					_draw_foam(bd, x, y, col, r)
 				continue
 			# Prateleira: tábua com contorno, topo claro, veio e sombra.
 			var left_end := col == 0 or sim.cell(col - 1, r) == "."
@@ -340,6 +382,8 @@ func _draw_tiles(sim: GameSim, origin: Vector2, cells: Dictionary, only_listed: 
 			rect(ix0, y + 10, ix1 - ix0, 3, Color.html(sh.shade))
 			var gy := y + 6 + (col * 7 + r) % 3
 			rect(x + 3 + (col * 5) % 4, gy, 6, 1, Color.html(sh.grain))
+			if bd.has("foam"):
+				_draw_foam(bd, x, y, col, r)
 			# Mão-francesa embaixo das pontas.
 			if left_end or right_end:
 				var bc := Color.html(sh.bracket)
@@ -348,6 +392,35 @@ func _draw_tiles(sim: GameSim, origin: Vector2, cells: Dictionary, only_listed: 
 				var dir := 1 if left_end else -1
 				for k in range(4):
 					rect(bx + dir * (k + 1) + (1 if dir > 0 else 0), y + 18 - k, 1, 1, bc)
+
+
+## Espuma de sabão em cima do piso (arena escorregadia). Só em algumas casas, sem sorteio.
+func _draw_foam(bd: Dictionary, x: float, y: float, col: int, r: int) -> void:
+	if (col * 3 + r) % 3 == 1:
+		return
+	var foam := Color.html(String(bd.foam))
+	var shade := Color.html(String(bd.get("foam_shade", bd.foam)))
+	var fx0 := x + (col * 7 + r * 3) % 8
+	rect(fx0, y - 1, 7, 2, foam)
+	rect(fx0 + 1, y - 2, 4, 1, foam)
+	rect(fx0 + 1, y + 1, 5, 1, shade)
+	if (col + r) % 2 == 0:
+		ci.draw_circle(Vector2(fx0 + 8, y - 3), 1.5, foam)
+
+
+## Bolhas de sabão subindo devagar na arena escorregadia.
+func _draw_bubbles(sim: GameSim, origin: Vector2) -> void:
+	if not sim.is_slippery():
+		return
+	var aw := sim.width * T
+	var ah := sim.height * T
+	for i in range(6):
+		var period := 420 + i * 70
+		var k := float((sim.tick + i * 137) % period) / period
+		var bx := origin.x + fposmod(i * 47.0 + sin(k * TAU * 2.0 + i) * 6.0, aw)
+		var by := origin.y + ah - 20 - k * (ah - 30)
+		var rad := 1.5 + (i % 3)
+		ci.draw_arc(Vector2(roundf(bx), roundf(by)), rad, 0, TAU, 10, Color(1, 1, 1, 0.8 * (1.0 - k)), 1)
 
 
 func _draw_bumbo(sim: GameSim, pos: Vector2) -> void:
@@ -479,6 +552,9 @@ func _draw_curtain(sim: GameSim, origin: Vector2) -> void:
 		var mid_y := origin.y + ah * 0.5
 		text(Vector2(origin.x, mid_y - 22), "Próxima arena", Color(1, 1, 1, al), 1, aw)
 		text(Vector2(origin.x, mid_y - 8), sim.curtain_name(), Color(c("panel_accent"), al), 2, aw)
+		var tip := sim.curtain_tip()
+		if tip != "":
+			text(Vector2(origin.x, mid_y + 16), tip, Color(1, 1, 1, al), 1, aw)
 
 
 # ---------------------------------------------------------------- personagens
@@ -579,6 +655,14 @@ func _draw_player(sim: GameSim, origin: Vector2) -> void:
 		var step := 4 if pl.running else 7
 		idx = 1 + (sim.tick / step) % 2
 	sprite(hero, idx, 16, 16, foot + Vector2(0, 1), f < 0, flip_y)
+	if pl.get("sliding", false) and pl.on_ground and not pl.dying:
+		# Escorregando: espirra espuma dos pés, para o lado em que desliza.
+		var sd := signf(pl.vx)
+		for i in range(3):
+			var ph := (sim.tick / 3 + i * 2) % 6
+			var px := foot.x + sd * (5 + ph)
+			var py := foot.y - 1 - (ph % 3) - i
+			rect(px, py, 2, 2, Color(1, 1, 1, 0.9 - ph * 0.12))
 	if pl.running and pl.moving and pl.on_ground and not pl.dying:
 		# Risquinhos de velocidade atrás.
 		for i in range(3):

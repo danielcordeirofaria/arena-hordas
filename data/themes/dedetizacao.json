@@ -71,6 +71,28 @@
         "b": "#f4f9fc",
         "edge": "#8fb0c6"
       }
+    },
+    "laundry": {
+      "wall": "#e6f0ff",
+      "stripe": "#d4e2fb",
+      "wainscot": "#b8e8dc",
+      "wainscot_line": "#93d3c3",
+      "decor": "laundry",
+      "_foam": "foam: espuma de sabao em cima das prateleiras e do chao (arena escorregadia).",
+      "foam": "#ffffff",
+      "foam_shade": "#c9e6ff",
+      "shelf": {
+        "top": "#f2f6fb",
+        "body": "#c9d6e6",
+        "shade": "#8fa2bb",
+        "grain": "#b4c4d8",
+        "bracket": "#6f7f96"
+      },
+      "floor": {
+        "a": "#a9d7f2",
+        "b": "#cfeafa",
+        "edge": "#5f9cc4"
+      }
     }
   },
   "shelf": {
