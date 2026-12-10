@@ -14,6 +14,8 @@ const EVENT_SOUNDS := {
 }
 ## Tremida leve da tela ao acertar uma praga (segundos). Só visual.
 const HIT_SHAKE := {"flip": 0.1, "kick": 0.14}
+## Vibração do celular ao acertar uma praga (milissegundos): curta ao virar, mais forte ao chutar.
+const HIT_VIBRATE := {"flip": 25, "kick": 55}
 ## No combo, cada praga a mais deixa o som do chute este tanto mais agudo (até COMBO_PITCH_MAX).
 const COMBO_PITCH_STEP := 0.12
 const COMBO_PITCH_MAX := 1.8
@@ -169,6 +171,9 @@ func _play_events() -> void:
 			play_sound(key, pitch)
 		if HIT_SHAKE.has(e.type):
 			hit_shake = maxf(hit_shake, float(HIT_SHAKE[e.type]))
+		if HIT_VIBRATE.has(e.type):
+			# Android e navegador do Android; o iPhone não deixa a página vibrar.
+			Input.vibrate_handheld(int(HIT_VIBRATE[e.type]), 1.0 if e.type == "kick" else 0.5)
 
 
 func start_game() -> void:

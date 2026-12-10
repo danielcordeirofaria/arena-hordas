@@ -18,7 +18,7 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 | Pular (segure para pular mais alto) | botão ▲ à direita | Espaço, ↑, W ou Z |
 
 - **Tutorial:** na primeira vez que a pessoa joga, 4 dicas aparecem no momento certo, com o jogo parado até tocar na tela: controles (no começo), bater por baixo (quando surge a primeira praga), chutar (quando a primeira vira) e cuidado/Bumbo (depois do primeiro chute). Quem já fez a ação antes da dica pula a dica. O passo fica salvo em `user://ajustes.json` e, terminado, não aparece mais (`scripts/tutorial.gd`).
-- **Impacto:** virar ou chutar uma praga dá uma tremida leve na tela, e o som do chute fica mais agudo a cada praga seguida do combo.
+- **Impacto:** virar ou chutar uma praga dá uma tremida leve na tela e faz o celular vibrar (curto ao virar, mais forte ao chutar; no iPhone pelo navegador não vibra, porque o Safari não deixa). O som do chute fica mais agudo a cada praga seguida do combo.
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
 - O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. Tem até 3 usos e recarrega por tempo: ganha 1 uso a cada 20 segundos (`bumbo_recharge_time` em `rules.json`). Uma barrinha em cima dele mostra quanto falta, e sem usos ele fica transparente.
