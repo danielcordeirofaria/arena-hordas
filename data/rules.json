@@ -89,7 +89,7 @@
       "angry_speed_mult": 1.5,
       "stagger_time": 0.8,
       "stagger_back_speed": 5.0,
-      "_stagger": "Na 1a batida por baixo o Besouro pula para tras (stagger_back_speed casas/s enquanto no ar) e fica parado ate completar stagger_time segundos; depois volta a andar para a frente."
+      "_stagger": "Na 1a batida por baixo o Besouro pula para tras (stagger_back_speed casas/s enquanto no ar) e, ao pousar, ja volta a andar para a frente. stagger_time e so o limite de seguranca."
     },
     "roller": {
       "width": 0.85,

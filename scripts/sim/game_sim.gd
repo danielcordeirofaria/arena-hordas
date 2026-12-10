@@ -472,10 +472,14 @@ func _update_pests() -> void:
 						var air := 2.0 * float(k.hop_speed) / g - DT
 						p.vx = p.dir * dist / air
 				elif float(p.get("stagger", 0.0)) > 0.0:
-					# Besouro levou a 1a batida: pula para trás, fica parado um
-					# instante e depois volta a andar para a frente.
+					# Besouro levou a 1a batida: pula para trás e, assim que pousa,
+					# já volta a andar para a frente.
 					p.stagger -= DT
-					p.vx = -p.dir * float(k.get("stagger_back_speed", 5.0)) if not p.on_ground else 0.0
+					if p.on_ground:
+						p.stagger = 0.0
+						p.vx = p.dir * p.speed
+					else:
+						p.vx = -p.dir * float(k.get("stagger_back_speed", 5.0))
 				else:
 					p.vx = p.dir * p.speed
 				# Passou por cima de um ralo: entra nele. A pulga também entra se

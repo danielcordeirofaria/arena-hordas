@@ -118,7 +118,7 @@ func _init() -> void:
 	jump(sim, 30)
 	check(p.state == "flipped", "segundo golpe vira (estado=%s)" % p.state)
 
-	print("Blindado pula para trás na 1a batida, para e segue em frente")
+	print("Blindado pula para trás na 1a batida e já segue em frente")
 	sim = new_sim()
 	sim.intermission = 999.0
 	idle(sim, 10)
@@ -133,13 +133,15 @@ func _init() -> void:
 	var sx0: float = p.x
 	check(p.state == "walk" and p.stagger > 0.0, "levou a 1a batida e ficou atordoado")
 	p.speed = 2.0
-	idle(sim, 20)
 	var sx1: float = p.x
+	for i in range(20):
+		sim.step({})
+		sx1 = minf(sx1, p.x)
 	check(sx1 < sx0 - 0.3 and p.dir == 1, "pulou para trás sem virar (%.2f -> %.2f)" % [sx0, sx1])
-	idle(sim, 15)
-	check(absf(p.x - sx1) < 0.01 and p.on_ground, "fica parado um instante")
-	idle(sim, int(60 * float(sim.rules.pests.armored.stagger_time)))
-	check(p.x > sx1 + 0.3 and p.dir == 1, "volta a andar para a frente (%.2f)" % p.x)
+	idle(sim, 10)
+	check(p.stagger <= 0.0 and p.x > sx1 + 0.1 and p.dir == 1, "ao pousar já anda para a frente, sem ficar parado (%.2f)" % p.x)
+	idle(sim, 30)
+	check(p.x > sx1 + 0.5 and p.dir == 1, "volta a andar para a frente (%.2f)" % p.x)
 
 	print("Bumbo vira todas as pragas apoiadas")
 	sim = new_sim()
