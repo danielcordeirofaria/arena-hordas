@@ -445,6 +445,24 @@ func _init() -> void:
 	sim = new_sim()
 	sim.intermission = 999.0
 	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
+	sim._curl(tatu)
+	sim._roll(tatu, 1)
+	tatu.cooldown = 0.0
+	sim.player.invulnerable = 0.0
+	sim.player.x = tatu.x
+	sim.player.y = tatu.y - sim.player.h + 0.2
+	sim.player.vy = 4.0
+	sim._check_contacts()
+	check(sim.player.alive and tatu.state == "ball" and sim.player.vy < 0.0, "pular em cima da bola rolando para a bola sem se ferir (%s)" % tatu.state)
+	var bx0: float = tatu.x
+	sim.player.x = 1.0
+	idle(sim, 20)
+	check(absf(tatu.x - bx0) < 0.05, "a bola parou de rolar")
+	idle(sim, int(60 * float(sim.rules.pests.roller.ball_time)))
+	check(tatu.state == "walk", "depois de um tempo o tatu volta a andar (%s)" % tatu.state)
+	sim = new_sim()
+	sim.intermission = 999.0
+	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
 	sim.player.x = tatu.x
 	sim.player.y = tatu.y - sim.player.h + 0.2
 	sim.player.vy = 4.0
