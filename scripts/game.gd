@@ -12,6 +12,11 @@ const EVENT_SOUNDS := {
 	"hurt": "hurt", "poison": "poison", "poison_reward": "life", "bonus": "life",
 	"bumbo": "bumbo", "bumbo_ready": "life", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
 }
+## Tremida leve da tela ao acertar uma praga (segundos). Só visual.
+const HIT_SHAKE := {"flip": 0.1, "kick": 0.14}
+## No combo, cada praga a mais deixa o som do chute este tanto mais agudo (até COMBO_PITCH_MAX).
+const COMBO_PITCH_STEP := 0.12
+const COMBO_PITCH_MAX := 1.8
 ## Tempo máximo entre soltar e tocar de novo a mesma seta para correr (quadros).
 const DOUBLE_TAP_TICKS := 18
 
@@ -40,6 +45,9 @@ var muted := false
 var choosing := true
 var hero_index := 0
 var prev_jump := false
+var hit_shake := 0.0
+## Dicas da primeira vez que a pessoa joga (passo guardado nos ajustes).
+var tutorial := Tutorial.new(0)
 var input_tick := 0
 ## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
 var dirs := {
@@ -100,6 +108,7 @@ func _setup_audio(theme: Dictionary) -> void:
 		if typeof(data) == TYPE_DICTIONARY:
 			muted = bool(data.get("muted", false))
 			hero_index = clampi(int(data.get("hero", 0)), 0, renderer.theme.heroes.size() - 1)
+			tutorial = Tutorial.new(int(data.get("tutorial", 0)))
 	renderer.hero = String(renderer.theme.heroes[hero_index].id)
 	_apply_mute()
 
@@ -117,7 +126,7 @@ func _toggle_mute() -> void:
 func _save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"muted": muted, "hero": hero_index}))
+		f.store_string(JSON.stringify({"muted": muted, "hero": hero_index, "tutorial": tutorial.step}))
 
 
 ## Escolheu o personagem: guarda a escolha e começa a partida.
@@ -127,27 +136,39 @@ func _choose_hero(i: int) -> void:
 	_save_settings()
 	choosing = false
 	start_game()
+	tutorial.start()
+	if tutorial.active():
+		_save_settings()
 	# Não pula sozinho se a tecla de pulo ainda estiver apertada.
 	prev_jump = true
 
 
-func play_sound(key: String) -> void:
+func play_sound(key: String, pitch := 1.0) -> void:
 	if not sounds.has(key):
 		return
+	var player: AudioStreamPlayer = sfx_players[0]
 	for pl in sfx_players:
 		if not pl.playing:
-			pl.stream = sounds[key]
-			pl.play()
-			return
-	sfx_players[0].stream = sounds[key]
-	sfx_players[0].play()
+			player = pl
+			break
+	player.stream = sounds[key]
+	player.pitch_scale = pitch
+	player.play()
+
+
+## Tom do chute: sobe a cada praga seguida do combo.
+static func combo_pitch(combo: int) -> float:
+	return minf(COMBO_PITCH_MAX, 1.0 + COMBO_PITCH_STEP * maxi(0, combo - 1))
 
 
 func _play_events() -> void:
 	for e in sim.events:
 		var key: String = EVENT_SOUNDS.get(e.type, "")
 		if key != "":
-			play_sound(key)
+			var pitch := combo_pitch(int(e.get("combo", 1))) if e.type == "kick" else 1.0
+			play_sound(key, pitch)
+		if HIT_SHAKE.has(e.type):
+			hit_shake = maxf(hit_shake, float(HIT_SHAKE[e.type]))
 
 
 func start_game() -> void:
@@ -162,9 +183,11 @@ func start_game() -> void:
 	final_over = false
 	touches.clear()
 	prev_jump = false
+	hit_shake = 0.0
 
 
 func _physics_process(delta: float) -> void:
+	hit_shake = maxf(0.0, hit_shake - delta)
 	if choosing:
 		_refresh_static()
 		queue_redraw()
@@ -184,10 +207,16 @@ func _physics_process(delta: float) -> void:
 				touches.clear()
 		if final_over:
 			over_time += delta
+	elif tutorial.active():
+		# Dica do tutorial na tela: o jogo fica parado até a pessoa tocar.
+		tutorial.tick(delta)
 	else:
 		var input := _read_input()
 		sim.step(input)
 		_play_events()
+		if tutorial.update(sim):
+			touches.clear()
+			_save_settings()
 	if not music_player.playing and music_player.stream and not sim.game_over:
 		music_player.play()
 	_refresh_static()
@@ -210,7 +239,7 @@ func _phase() -> String:
 	if choosing:
 		return "select"
 	if not sim.game_over:
-		return "play"
+		return "tutorial" if tutorial.active() else "play"
 	if offer:
 		return "offer"
 	if ad_left > 0.0:
@@ -267,6 +296,7 @@ func _view() -> Dictionary:
 		"watch_rect": Rect2(mid + Vector2(-96, 22), Vector2(100, 16)),
 		"skip_rect": Rect2(mid + Vector2(14, 22), Vector2(82, 16)),
 		"hero_rects": _hero_rects(), "hero_index": hero_index,
+		"tutorial": tutorial, "hit_shake": hit_shake,
 	}
 
 
@@ -307,6 +337,9 @@ func _input(event: InputEvent) -> void:
 					if rects[i].grow(3).has_point(event.position):
 						_choose_hero(i)
 				return
+			if tutorial.active():
+				_dismiss_tip()
+				return
 			if offer:
 				var v := _view()
 				if v.watch_rect.grow(4).has_point(event.position):
@@ -335,6 +368,8 @@ func _input(event: InputEvent) -> void:
 					hero_index = (hero_index + 1) % n
 				KEY_ENTER, KEY_SPACE, KEY_Z, KEY_UP, KEY_W:
 					_choose_hero(hero_index)
+		elif tutorial.active():
+			_dismiss_tip()
 		elif offer:
 			if event.physical_keycode == KEY_ENTER:
 				_watch_ad()
@@ -342,6 +377,14 @@ func _input(event: InputEvent) -> void:
 				_finish()
 		elif final_over and over_time > 1.0:
 			choosing = true
+
+
+## Fecha a dica do tutorial e volta a jogar sem herdar botões apertados.
+func _dismiss_tip() -> void:
+	if tutorial.dismiss():
+		touches.clear()
+		# Não pula sozinho se a tecla ou o dedo do pulo ainda estiver apertado.
+		prev_jump = true
 
 
 func _notification(what: int) -> void:

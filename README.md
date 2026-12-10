@@ -17,6 +17,8 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 | Correr | tocar duas vezes e segurar ◀ ou ▶ | apertar duas vezes e segurar ← ou → |
 | Pular (segure para pular mais alto) | botão ▲ à direita | Espaço, ↑, W ou Z |
 
+- **Tutorial:** na primeira vez que a pessoa joga, 4 dicas aparecem no momento certo, com o jogo parado até tocar na tela: controles (no começo), bater por baixo (quando surge a primeira praga), chutar (quando a primeira vira) e cuidado/Bumbo (depois do primeiro chute). Quem já fez a ação antes da dica pula a dica. O passo fica salvo em `user://ajustes.json` e, terminado, não aparece mais (`scripts/tutorial.gd`).
+- **Impacto:** virar ou chutar uma praga dá uma tremida leve na tela, e o som do chute fica mais agudo a cada praga seguida do combo.
 - Bata a cabeça embaixo de uma plataforma para virar a praga que está em cima.
 - Encoste numa praga virada para chutá-la. Encostar numa praga de pé tira uma vida.
 - O **Bumbo** (caixa de som azul) vira todas as pragas apoiadas. Tem até 3 usos e recarrega por tempo: ganha 1 uso a cada 20 segundos (`bumbo_recharge_time` em `rules.json`). Uma barrinha em cima dele mostra quanto falta, e sem usos ele fica transparente.
@@ -54,6 +56,7 @@ data/themes/dedetizacao.json cores do cenário e da interface, por arena
 scripts/sim/game_sim.gd     toda a regra do jogo, em passo fixo de 60 Hz e com seed (determinística)
 scripts/view/renderer.gd    desenho em pixel art numa tela de 192 px de altura, ampliada sem suavizar
 scripts/game.gd             cena principal: toque/teclado, recorde, desenho
+scripts/tutorial.gd         dicas da primeira partida (quando aparecem e o passo salvo)
 tests/sim_test.gd           testes da simulação sem gráficos
 art/                        pixel art 16 bits (gerada por tools/gen_pixel_art.py, CC0)
 audio/                      efeitos e música (gerados por tools/gen_audio.py, CC0; ver CREDITOS.md)

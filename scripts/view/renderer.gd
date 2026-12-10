@@ -128,6 +128,9 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	var shake := Vector2.ZERO
 	if sim.shake > 0.0:
 		shake = Vector2(roundf(sin(sim.tick * 1.7) * 2.0), roundf(cos(sim.tick * 2.3) * 2.0))
+	elif float(view.get("hit_shake", 0.0)) > 0.0:
+		# Tremida leve ao virar ou chutar uma praga: 1 pixel.
+		shake = Vector2(signf(sin(sim.tick * 2.9)), signf(cos(sim.tick * 3.7)))
 	origin += shake
 	var aw := sim.width * T
 	var ah := sim.height * T
@@ -676,7 +679,7 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 	var mid := origin + Vector2(aw * 0.5, sim.height * T * 0.4)
 	if sim.combo >= 2 and sim.combo_timer > 0.0:
 		text(Vector2(origin.x, origin.y + 14), "COMBO x%d!" % sim.combo, accent, 1, aw)
-	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over and view.get("phase", "play") != "select":
+	if sim.intermission > 0.0 and sim.transition <= 0.0 and not sim.game_over and not (view.get("phase", "play") in ["select", "tutorial"]):
 		var n := sim.upcoming_horde()
 		var bonus := n > 1 and (n - 1) % int(sim.rules.bonus_every_hordes) == 0
 		var bx := Rect2(mid.x - 60, mid.y - 22, 120, 52 if bonus else 42)
@@ -741,6 +744,71 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 			_:
 				pts = PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(s, s * 0.7), pos + Vector2(-s, s * 0.7)])
 		ci.draw_colored_polygon(pts, Color(1, 1, 1, 0.95 if pressed else 0.8))
+
+	if phase == "tutorial":
+		_draw_tutorial(sim, view)
+
+
+## Dica do tutorial: cartão com o texto e uma seta piscando no que importa
+## (os botões, a praga ou o Bumbo). O cartão fica longe do alvo.
+func _draw_tutorial(sim: GameSim, view: Dictionary) -> void:
+	var tut: Tutorial = view.tutorial
+	var card: Dictionary = Tutorial.CARDS[tut.showing]
+	var vp: Vector2 = view.size
+	var origin: Vector2 = view.origin
+	var aw := sim.width * T
+	var ah := sim.height * T
+	var accent := c("panel_accent")
+	var ol := c("outline")
+	var bob := roundf(sin(Time.get_ticks_msec() / 130.0) * 2.0)
+	ci.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.1, 0.05, 0.15, 0.35))
+
+	# Alvo da seta, em pixels de tela; "up" = seta embaixo apontando para cima.
+	var target := Vector2(-1, -1)
+	var up := false
+	match String(card.target):
+		"walker", "flipped":
+			var p = tut.target_pest
+			if p != null:
+				target = origin + Vector2((p.x + p.w * 0.5) * T, p.y * T - 2)
+		"bumbo":
+			var bc := Tutorial.bumbo_cell(sim)
+			if bc.x >= 0:
+				target = origin + Vector2((bc.x + 1) * T, (bc.y + 1) * T + 2)
+				up = true
+		"buttons":
+			for b in view.buttons:
+				var r: float = b.radius + 3.0 + absf(bob)
+				ci.draw_arc(b.pos.round(), r, 0.0, TAU, 32, Color(1, 0.85, 0.3), 2.0)
+
+	var lines: Array = card.lines
+	var bw := 0.0
+	for l in lines:
+		bw = maxf(bw, text_width(String(l)))
+	bw = minf(aw - 8.0, bw + 16.0)
+	var bh := 18.0 + lines.size() * 11.0 + 16.0
+	var bx := origin.x + roundf((aw - bw) * 0.5)
+	# Fica na metade da arena oposta ao alvo; sem alvo na arena, no alto.
+	var by := origin.y + 10.0
+	if target.y >= 0.0 and target.y < origin.y + ah * 0.5:
+		by = origin.y + ah - bh - 10.0
+	var box := Rect2(bx, by, bw, bh)
+	frame(box, c("panel"), accent)
+	text(Vector2(bx, by + 4), String(card.title), accent, 1, bw)
+	for i in range(lines.size()):
+		text(Vector2(bx, by + 18 + i * 11), String(lines[i]), c("panel_text"), 1, bw)
+	if tut.can_dismiss() and (Time.get_ticks_msec() / 400) % 3 != 0:
+		text(Vector2(bx, by + bh - 13), "Toque para continuar", Color(1, 0.85, 0.3), 1, bw)
+
+	if target.x >= 0.0:
+		var tip := target + Vector2(0, bob if not up else -bob)
+		# s: para onde fica a base da seta em relação à ponta.
+		var sd := 1.0 if up else -1.0
+		var stem := Rect2(tip.x - 2, tip.y + sd * 7 - (0.0 if up else 6.0), 4, 6)
+		ci.draw_rect(stem.grow(1), ol)
+		ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-6, 8 * sd), tip + Vector2(6, 8 * sd)]), ol)
+		ci.draw_rect(stem, Color(1, 0.85, 0.3))
+		ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 2 * sd), tip + Vector2(-4, 7 * sd), tip + Vector2(4, 7 * sd)]), Color(1, 0.85, 0.3))
 
 
 ## Tela de escolher o personagem: um cartão por personagem, com nome.

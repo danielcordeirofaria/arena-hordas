@@ -670,6 +670,46 @@ func _init() -> void:
 					drained += 1
 		check(sim.pests.size() == 6 and drained > 0, "%s: 6 pragas na arena, %d passagens por ralos em 1 min" % [sim.arena.name, drained])
 
+	print("Tutorial: dicas na ordem, só na primeira vez")
+	var tut := Tutorial.new(0)
+	tut.start()
+	check(tut.active() and tut.showing == 0, "primeira partida abre a dica de controles")
+	check(not tut.dismiss(), "a dica não fecha antes de dar tempo de ler")
+	tut.tick(1.0)
+	check(tut.dismiss() and not tut.active(), "a dica fecha com um toque")
+	sim = new_sim()
+	sim.intermission = 999.0
+	idle(sim, 10)
+	check(not tut.update(sim), "sem praga na arena, nenhuma dica nova")
+	var tp := place_pest(sim, "walker", 6.0, 5.0, 1)
+	check(tut.update(sim) and tut.showing == 1 and tut.target_pest == tp, "praga andando abre a dica de bater por baixo")
+	tut.tick(1.0)
+	tut.dismiss()
+	tp.state = "flipped"
+	check(tut.update(sim) and tut.showing == 2, "praga virada abre a dica de chutar")
+	tut.tick(1.0)
+	tut.dismiss()
+	sim.events.append({"type": "kick", "combo": 1})
+	check(tut.update(sim) and tut.showing == 3, "primeiro chute abre a dica de cuidado e Bumbo")
+	tut.tick(1.0)
+	tut.dismiss()
+	check(tut.finished() and tut.step == Tutorial.DONE, "tutorial terminado")
+	var again := Tutorial.new(tut.step)
+	again.start()
+	check(not again.active() and not again.update(sim), "na partida seguinte não aparece mais")
+	var skip := Tutorial.new(1)
+	sim.events.append({"type": "kick", "combo": 1})
+	check(skip.update(sim) and skip.showing == 3 and skip.step == Tutorial.DONE,
+		"quem chuta antes de ver as dicas pula direto para a última")
+	var tb := Tutorial.bumbo_cell(sim)
+	check(sim.cell(tb.x, tb.y) == "B", "a seta acha o Bumbo da arena")
+
+	print("Som do chute sobe de tom no combo")
+	var game_script := load("res://scripts/game.gd")
+	check(is_equal_approx(game_script.combo_pitch(1), 1.0), "1ª praga com o tom normal")
+	check(game_script.combo_pitch(3) > game_script.combo_pitch(2), "cada praga do combo mais aguda")
+	check(game_script.combo_pitch(50) <= 1.8, "o tom tem limite")
+
 	print("Partida longa com jogador automático, sem erros")
 	print("  ", run_bot(7, 60 * 60 * 6))
 
