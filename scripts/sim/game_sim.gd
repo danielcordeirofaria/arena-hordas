@@ -658,7 +658,11 @@ func _check_contacts() -> void:
 				if p.cooldown <= 0.0:
 					_roll(p, 1 if dx >= 0.0 else -1)
 			"rolling":
-				pass
+				# A bola rolando machuca o personagem (menos logo depois de ele
+				# mesmo ter chutado, para não se machucar no próprio chute).
+				if p.cooldown <= 0.0 and player.invulnerable <= 0.0:
+					_kill_player()
+					return
 			_:
 				if player.invulnerable <= 0.0:
 					_kill_player()

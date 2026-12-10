@@ -36,6 +36,9 @@ var sounds := {}
 var sfx_players: Array = []
 var music_player: AudioStreamPlayer
 var muted := false
+## Tela de escolher personagem (no começo e depois do fim de jogo).
+var choosing := true
+var hero_index := 0
 var prev_jump := false
 var input_tick := 0
 ## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
@@ -71,6 +74,7 @@ func _ready() -> void:
 	_load_record()
 	_setup_audio(load_json(THEME_PATH))
 	start_game()
+	choosing = true
 
 
 # ---------------------------------------------------------------- som
@@ -95,6 +99,8 @@ func _setup_audio(theme: Dictionary) -> void:
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 		if typeof(data) == TYPE_DICTIONARY:
 			muted = bool(data.get("muted", false))
+			hero_index = clampi(int(data.get("hero", 0)), 0, renderer.theme.heroes.size() - 1)
+	renderer.hero = String(renderer.theme.heroes[hero_index].id)
 	_apply_mute()
 
 
@@ -105,9 +111,24 @@ func _apply_mute() -> void:
 func _toggle_mute() -> void:
 	muted = not muted
 	_apply_mute()
+	_save_settings()
+
+
+func _save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"muted": muted}))
+		f.store_string(JSON.stringify({"muted": muted, "hero": hero_index}))
+
+
+## Escolheu o personagem: guarda a escolha e começa a partida.
+func _choose_hero(i: int) -> void:
+	hero_index = i
+	renderer.hero = String(renderer.theme.heroes[i].id)
+	_save_settings()
+	choosing = false
+	start_game()
+	# Não pula sozinho se a tecla de pulo ainda estiver apertada.
+	prev_jump = true
 
 
 func play_sound(key: String) -> void:
@@ -144,6 +165,10 @@ func start_game() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if choosing:
+		_refresh_static()
+		queue_redraw()
+		return
 	if sim.game_over:
 		if not offer and ad_left <= 0.0 and not final_over:
 			if sim.can_continue():
@@ -182,6 +207,8 @@ func _watch_ad() -> void:
 
 
 func _phase() -> String:
+	if choosing:
+		return "select"
 	if not sim.game_over:
 		return "play"
 	if offer:
@@ -226,7 +253,7 @@ func _view() -> Dictionary:
 	var tile := float(ArenaRenderer.T)
 	var origin := Vector2(floorf((vp.x - tile * 16.0) * 0.5), floorf((vp.y - tile * 12.0) * 0.5))
 	var active := touches.values()
-	var buttons := [
+	var buttons := [] if choosing else [
 		{"id": "left", "pos": Vector2(22, vp.y - 26), "radius": 19.0, "pressed": active.has("left")},
 		{"id": "right", "pos": Vector2(66, vp.y - 26), "radius": 19.0, "pressed": active.has("right")},
 		{"id": "jump", "pos": Vector2(vp.x - 36, vp.y - 30), "radius": 24.0, "pressed": active.has("jump")},
@@ -239,7 +266,22 @@ func _view() -> Dictionary:
 		"mute_rect": Rect2(3, 3, 16, 14), "muted": muted,
 		"watch_rect": Rect2(mid + Vector2(-96, 22), Vector2(100, 16)),
 		"skip_rect": Rect2(mid + Vector2(14, 22), Vector2(82, 16)),
+		"hero_rects": _hero_rects(), "hero_index": hero_index,
 	}
+
+
+## Cartões da tela de escolha, lado a lado no meio da tela.
+func _hero_rects() -> Array:
+	var vp := get_viewport_rect().size
+	var n: int = renderer.theme.heroes.size()
+	var cw := 52.0
+	var gap := 8.0
+	var x0 := floorf((vp.x - (cw * n + gap * (n - 1))) * 0.5)
+	var y0 := floorf(vp.y * 0.5 - 31.0)
+	var out := []
+	for i in range(n):
+		out.append(Rect2(x0 + i * (cw + gap), y0, cw, 62))
+	return out
 
 
 func _zone(pos: Vector2) -> String:
@@ -259,6 +301,12 @@ func _input(event: InputEvent) -> void:
 			if Rect2(0, 0, 24, 22).has_point(event.position):
 				_toggle_mute()
 				return
+			if choosing:
+				var rects := _hero_rects()
+				for i in range(rects.size()):
+					if rects[i].grow(3).has_point(event.position):
+						_choose_hero(i)
+				return
 			if offer:
 				var v := _view()
 				if v.watch_rect.grow(4).has_point(event.position):
@@ -267,7 +315,7 @@ func _input(event: InputEvent) -> void:
 					_finish()
 				return
 			if final_over and over_time > 1.0:
-				start_game()
+				choosing = true
 				return
 			touches[event.index] = _zone(event.position)
 		else:
@@ -278,13 +326,22 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_M:
 			_toggle_mute()
+		elif choosing:
+			var n: int = renderer.theme.heroes.size()
+			match event.physical_keycode:
+				KEY_LEFT, KEY_A:
+					hero_index = (hero_index + n - 1) % n
+				KEY_RIGHT, KEY_D:
+					hero_index = (hero_index + 1) % n
+				KEY_ENTER, KEY_SPACE, KEY_Z, KEY_UP, KEY_W:
+					_choose_hero(hero_index)
 		elif offer:
 			if event.physical_keycode == KEY_ENTER:
 				_watch_ad()
 			elif event.physical_keycode == KEY_ESCAPE:
 				_finish()
 		elif final_over and over_time > 1.0:
-			start_game()
+			choosing = true
 
 
 func _notification(what: int) -> void:

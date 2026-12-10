@@ -96,6 +96,13 @@
     "cone": "#ffd84a",
     "light": "#a8f3ff"
   },
+  "heroes": [
+    {"id": "zeca", "name": "Zeca", "color": "#2f74e0"},
+    {"id": "theo", "name": "Theo", "color": "#e8443a"},
+    {"id": "luna", "name": "Luna", "color": "#9b5cf0"},
+    {"id": "nina", "name": "Nina", "color": "#ffd23a"}
+  ],
+  "_heroes": "Personagens para escolher. id = arquivo art/<id>.png (mesmo formato do zeca.png).",
   "player": {
     "name": "Zeca",
     "overall": "#ff8a2a",

@@ -9,6 +9,8 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 
 ## Como jogar
 
+Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo** (boné vermelho), **Luna** (boné roxo) ou **Nina** (boné amarelo). A escolha fica guardada. Os nomes funcionam em português e em inglês.
+
 | Ação | Toque | Teclado |
 |---|---|---|
 | Andar | botões ◀ ▶ à esquerda | ← → ou A D |
@@ -21,7 +23,7 @@ Feito em **Godot 4.5** (renderizador Compatibility), exportável para web, Andro
 - A cada 5 hordas o jogador ganha 1 vida (até 5).
 - Pragas: **Barata** (comprida, antenas longas; anda reto: vem em várias cores e estampas), **Pulga** (pequena, roxa, com pernão de mola; não anda, só pula: cada pulo avança 2 casas, 3 quando nervosa e 4 quando muito nervosa; depois disso volta ao normal) e **Besouro** (casco verde brilhante com chifre; o 1º golpe só o deixa bravo).
 - **Hordas:** todas as pragas aparecem desde a horda 1. A horda 1 tem 5 (2 baratas, 1 pulga, 1 besouro, 1 tatuzinho) e cada horda tem uma praga a mais, até 20 na horda 16. A velocidade das pragas e o intervalo entre entradas só mudam em degraus, nas hordas 10, 20, 30... Tudo em `data/hordes.json`.
-- **Tatuzinho-bola** (cinza, de gomos): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o Zeca está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e vale moeda. De lado, andando, ele machuca.
+- **Tatuzinho-bola** (cinza, de gomos): bater por baixo ou pular em cima faz ele virar bola por alguns segundos. Encostar na bola faz ela rolar para a frente; pular nela de novo faz rolar para o lado em que o personagem está indo. Rolando, ela vira toda praga de pé que encontra e desvira as que já estavam viradas. Se cair no ralo, sai do jogo e vale moeda. De lado, andando, ele machuca, e a bola rolando também tira uma vida se bater no personagem.
 - Bater por baixo de uma praga virada faz ela levantar, um nível mais nervosa. Praga que cai de uma plataforma segue na mesma direção; só vira se encostar em algo.
 - **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe, e a última da horda) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
 - **Ralos:** cada arena tem dois, um em cada canto do chão. As pragas entram neles e voltam por uma entrada do alto.

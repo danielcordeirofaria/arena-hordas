@@ -435,6 +435,13 @@ func _init() -> void:
 	sim.player.invulnerable = 0.0
 	sim._check_contacts()
 	check(tatu.state == "rolling" and tatu.dir == 1 and sim.player.alive, "encostar faz rolar para a frente")
+	sim._check_contacts()
+	check(sim.player.alive, "não se machuca logo depois de chutar a bola")
+	tatu.cooldown = 0.0
+	sim.player.x = tatu.x
+	sim.player.y = tatu.y + tatu.h - sim.player.h
+	sim._check_contacts()
+	check(not sim.player.alive, "bola rolando que bate no personagem tira uma vida")
 	sim = new_sim()
 	sim.intermission = 999.0
 	tatu = place_pest(sim, "roller", 6.0, 11.0, 1)
