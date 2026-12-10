@@ -29,7 +29,7 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 - Bater por baixo de uma praga virada faz ela levantar, um nível mais nervosa. Praga que cai de uma plataforma segue na mesma direção; só vira se encostar em algo.
 - **Praga nervosa:** quando levanta depois de virada (e o Besouro após o 1º golpe) ela anda mais rápido, fica avermelhada, treme e solta fumacinha.
 - **Ralos:** cada arena tem dois, um em cada canto do chão. As pragas entram neles e voltam por uma entrada do alto.
-- **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena (se encontra uma praga, volta para o outro lado) e some no ralo. Juntar 5 dá 1 vida.
+- **Veneno:** de tempos em tempos um frasco sai por um ralo do alto, anda pela arena (se encontra uma praga, volta para o outro lado) e, se você bater por baixo do piso onde ela está, ela dá um pulo para a frente, no sentido em que andava e some no ralo. Juntar 5 dá 1 vida.
 - **Arenas:** Cozinha, Despensa, Porão e Banheiro, uma por horda, em ciclo. Entre uma e outra uma cortina fecha, mostra o nome da próxima e abre. Cada uma tem layout próprio, assimétrico, e toda plataforma dá para alcançar subindo pela esquerda e pela direita (um teste confere isso).
 - **Bordas:** quem sai por um lado entra pelo outro. As bordas têm batente escuro e tocas em cada piso; quem passa escurece ao entrar na toca e solta poeira dos dois lados. Uma praga nervosa continua nervosa depois de passar pela borda ou pelo ralo.
 - As pragas entram por **frestas no teto** e **buracos na parede** e saem por um **ralo no piso**; depois de um tempo voltam por uma das entradas. A tela dá a volta nas laterais.
