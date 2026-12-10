@@ -506,7 +506,7 @@ func _draw_pest(sim: GameSim, p: Dictionary, origin: Vector2) -> void:
 		# Tremidinha de nervoso.
 		foot.x += [0, 1, 0, -1][(sim.tick / 2 + int(p.id)) % 4]
 	var step_ticks := 4 if nervous else 8
-	var frame_i: int = 0 if flipped else (sim.tick / step_ticks + int(p.id)) % 2
+	var frame_i: int = 0 if flipped or float(p.get("stagger", 0.0)) > 0.0 else (sim.tick / step_ticks + int(p.id)) % 2
 	if p.kind == "hopper" and not p.on_ground and not flipped:
 		frame_i = 1
 	var idx := frame_i

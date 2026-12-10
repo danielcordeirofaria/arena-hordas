@@ -86,7 +86,10 @@
       "height": 0.8,
       "hits": 2,
       "speed_mult": 0.9,
-      "angry_speed_mult": 1.5
+      "angry_speed_mult": 1.5,
+      "stagger_time": 0.8,
+      "stagger_back_speed": 5.0,
+      "_stagger": "Na 1a batida por baixo o Besouro pula para tras (stagger_back_speed casas/s enquanto no ar) e fica parado ate completar stagger_time segundos; depois volta a andar para a frente."
     },
     "roller": {
       "width": 0.85,
