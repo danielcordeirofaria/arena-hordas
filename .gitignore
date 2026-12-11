@@ -2,3 +2,4 @@
 build/
 export_credentials.cfg
 node_modules/
+*-debug.log
