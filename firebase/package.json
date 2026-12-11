@@ -1,0 +1,13 @@
+{
+  "name": "arena-hordas-ranking-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-arena --config ../firebase.json \"node --test test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0",
+    "firebase-tools": "^15.39.0"
+  }
+}

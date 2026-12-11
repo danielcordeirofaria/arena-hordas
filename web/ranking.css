@@ -1,0 +1,66 @@
+/* Tela de ranking e login por cima do jogo. Cores do tema Dedetização. */
+#rk {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 10, 30, 0.72);
+  font: 15px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #2b1d3a;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  box-sizing: border-box;
+}
+#rk[hidden] { display: none; }
+#rk * { box-sizing: border-box; }
+.rk-panel {
+  width: min(460px, 100%); max-height: 100%;
+  display: flex; flex-direction: column;
+  background: #f3ecdf; border: 3px solid #2b1d3a; border-radius: 6px;
+  box-shadow: 0 4px 0 #2b1d3a;
+}
+.rk-panel header {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #5a3d7a; color: #ffd84d; padding: 6px 10px;
+}
+.rk-panel h2 { margin: 0; font-size: 18px; letter-spacing: 1px; text-transform: uppercase; }
+.rk-x { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; padding: 2px 6px; }
+.rk-body { overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; }
+.rk-tabs { display: flex; gap: 4px; }
+.rk-tabs button {
+  flex: 1; padding: 7px 4px; font: inherit; font-weight: 700; cursor: pointer;
+  background: #ddd0bb; color: #2b1d3a; border: 2px solid #2b1d3a; border-radius: 4px;
+}
+.rk-tabs button.on { background: #ffd84d; }
+.rk-period { margin: 6px 0; text-align: center; font-size: 13px; color: #6b5a7a; }
+.rk-list ol { list-style: none; margin: 0; padding: 0; }
+.rk-list li {
+  display: flex; gap: 8px; align-items: baseline;
+  padding: 5px 6px; border-bottom: 1px solid #ddd0bb;
+}
+.rk-list li:nth-child(1) .pos { color: #c98a00; }
+.rk-list li.me { background: #ffe98f; border-radius: 3px; }
+.rk-list li.gap { margin-top: 6px; border-top: 2px dashed #b9a98f; }
+.rk-list .pos { width: 2.2em; text-align: right; font-weight: 800; }
+.rk-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-list .sc { font-variant-numeric: tabular-nums; font-weight: 700; color: #5a3d7a; }
+.rk-empty { text-align: center; color: #6b5a7a; margin: 14px 0; }
+.rk-msg { color: #b0302b; margin: 8px 0; font-size: 14px; }
+.rk-login p { margin: 10px 0 6px; text-align: center; font-weight: 600; }
+.rk-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.rk-btn {
+  font: inherit; font-weight: 700; cursor: pointer; padding: 9px 12px;
+  border: 2px solid #2b1d3a; border-radius: 4px; color: #fff;
+}
+.rk-btn:disabled { opacity: 0.6; }
+.rk-google { background: #fff; color: #2b1d3a; }
+.rk-facebook { background: #1877f2; }
+.rk-email, .rk-ok { background: #3fbf6e; }
+.rk-ok { width: 100%; margin-top: 4px; }
+.rk-acc { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 14px; }
+.rk-link { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: #5a3d7a; text-decoration: underline; cursor: pointer; }
+.rk-body form { display: flex; flex-direction: column; gap: 8px; }
+.rk-body h3 { margin: 0 0 2px; font-size: 16px; }
+.rk-body input {
+  font-size: 16px; /* 16px evita o zoom automático do iPhone */
+  padding: 9px; border: 2px solid #2b1d3a; border-radius: 4px; background: #fff;
+}
+.rk-alt { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 2px 0 0; }

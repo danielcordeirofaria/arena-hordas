@@ -1,0 +1,58 @@
+rules_version = '2';
+
+// Ranking do Arena Hordas.
+// ranking/{periodo}/pontos/{uid}: a melhor partida de cada pessoa em cada período.
+// Períodos (horário de Brasília, UTC-3): d-AAAA-M-D (dia), w-N (semana que começa na
+// segunda), m-AAAA-M (mês) e a-AAAA (ano). web/ranking.js monta os mesmos nomes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Hora do servidor em Brasília. O aparelho não escolhe o período: só vale o atual.
+    function brasilia() {
+      return request.time - duration.value(3, 'h');
+    }
+
+    function currentPeriod(p) {
+      let t = brasilia();
+      // math.floor devolve número com casa decimal: int() tira o '.0' do texto.
+      let days = math.floor((request.time.toMillis() - 10800000) / 86400000);
+      return p == 'd-' + string(t.year()) + '-' + string(t.month()) + '-' + string(t.day())
+        || p == 'w-' + string(int(math.floor((days + 3) / 7)))
+        || p == 'm-' + string(t.year()) + '-' + string(t.month())
+        || p == 'a-' + string(t.year());
+    }
+
+    // Proteção básica contra ponto falso:
+    // - só a própria pessoa grava o seu documento, e com o nome que está na conta dela;
+    // - horda e tempo têm limites possíveis: cada horda leva no mínimo uns 4,4 s só de
+    //   intervalo e troca de arena, então chegar na horda H exige pelo menos (H-1) x 4 s;
+    // - a data é a do servidor;
+    // - só troca o que já existe por um resultado melhor.
+    function validScore() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'horde', 'time', 'hero', 'at'])
+        && d.keys().hasAll(['name', 'horde', 'time', 'hero', 'at'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
+        && d.name == request.auth.token.name
+        && d.horde is int && d.horde >= 1 && d.horde <= 500
+        && d.time is number && d.time >= (d.horde - 1) * 4 && d.time <= 43200
+        && d.hero is string && d.hero.size() <= 16
+        && d.at == request.time;
+    }
+
+    function better() {
+      let n = request.resource.data;
+      let o = resource.data;
+      return n.horde > o.horde || (n.horde == o.horde && n.time < o.time);
+    }
+
+    match /ranking/{period}/pontos/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && currentPeriod(period) && validScore();
+      allow update: if request.auth != null && request.auth.uid == uid
+        && currentPeriod(period) && validScore() && better();
+      allow delete: if false;
+    }
+  }
+}
