@@ -620,6 +620,79 @@ func _init() -> void:
 		var cols := dr.map(func(d): return int(d[0]))
 		check(dr.size() == 2 and cols.has(0) and cols.has(15) and dr.all(func(d): return int(d[1]) == 11), "%s %s" % [ar.name, dr])
 
+	print("Pragas que entram pelos buracos pousam numa plataforma, não caem direto no chão")
+	for i in range(load_arenas().size()):
+		var ar: Dictionary = load_arenas()[i]
+		var bad := []
+		for e in ar.entries:
+			for kind in ["walker", "hopper", "armored", "roller"]:
+				sim = real_sim(3)
+				sim._set_arena(i)
+				sim.intermission = 999.0
+				sim.player.alive = false
+				sim.player.respawn = 1e9
+				sim.horde_speed = 1.0
+				sim._spawn_pest(kind)
+				var ep: Dictionary = sim.pests.back()
+				sim._place_at_entry(ep, e)
+				var landed := -1.0
+				for t in range(120):
+					sim.step({})
+					if ep.on_ground:
+						landed = ep.y + ep.h
+						break
+				if landed < 0.0 or landed > float(sim.height - 1) - 0.5:
+					bad.append("%s %s (pés em %.1f)" % [e.kind, kind, landed])
+		check(bad.is_empty(), "%s %s" % [ar.name, bad])
+
+	print("Lavanderia: chão ensaboado, só o personagem escorrega")
+	var lav := -1
+	var plain := -1
+	for i in range(load_arenas().size()):
+		if bool(load_arenas()[i].get("slippery", false)):
+			lav = i
+		elif plain < 0:
+			plain = i
+	check(lav >= 0, "tem uma arena escorregadia (%s)" % (load_arenas()[lav].name if lav >= 0 else "nenhuma"))
+	var slide := {}
+	var turn := {}
+	for i in [plain, lav]:
+		sim = real_sim()
+		sim._set_arena(i)
+		sim.intermission = 999.0
+		sim.poison_timer = 999.0
+		idle(sim, 30)
+		sim.player.x = 1.0
+		idle(sim, 60, {"right": true})
+		var slide_x0: float = sim.player.x
+		var full: float = sim.player.vx
+		var slid_ok := false
+		for t in range(120):
+			sim.step({})
+			if sim.player.get("sliding", false):
+				slid_ok = true
+		slide[i] = wrap_dist(slide_x0, sim.player.x, sim.width)
+		check(is_equal_approx(full, 4.0), "%s: chega na velocidade normal (%.1f)" % [sim.arena.name, full])
+		check(slid_ok == (i == lav), "%s: %s" % [sim.arena.name, "escorrega ao soltar" if i == lav else "não escorrega"])
+		# Virar: correndo para a direita, aperta para a esquerda e conta os passos até ir para a esquerda.
+		sim.player.x = 1.0
+		idle(sim, 60, {"right": true})
+		var n := 0
+		while sim.player.vx >= 0.0 and n < 300:
+			sim.step({"left": true})
+			n += 1
+		turn[i] = n
+	check(slide[plain] < 0.3 and slide[lav] > 1.5, "solta o botão: para logo na %s (%.2f) e desliza na Lavanderia (%.2f casas)" % [load_arenas()[plain].name, slide[plain], slide[lav]])
+	check(turn[lav] > turn[plain] * 3, "demora mais para virar na Lavanderia (%d x %d passos)" % [turn[lav], turn[plain]])
+	sim = real_sim()
+	sim._set_arena(lav)
+	sim.intermission = 999.0
+	sim.player.alive = false
+	sim.player.respawn = 1e9
+	var lb := place_pest(sim, "walker", 6.0, 11.0, 1)
+	idle(sim, 2)
+	check(is_equal_approx(lb.vx, lb.speed), "a barata anda normal no chão ensaboado")
+
 	print("Anúncio dá uma vida, uma vez por partida")
 	sim = new_sim()
 	sim.intermission = 999.0
@@ -783,6 +856,11 @@ func _init() -> void:
 	print("")
 	print("FALHAS: %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+## Distância andada para a direita de a até b, contando a volta pela borda.
+func wrap_dist(a: float, b: float, w: int) -> float:
+	return fposmod(b - a, w)
 
 
 ## Jogador automático bobo: anda para a praga mais próxima e pula muito.

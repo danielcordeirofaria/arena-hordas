@@ -237,8 +237,13 @@ func _reset_player(pos: Array) -> void:
 		"vx": 0.0, "vy": 0.0, "on_ground": false,
 		"facing": 1, "alive": true, "respawn": 0.0,
 		"invulnerable": 0.0, "coyote": 0.0, "buffer": 0.0,
-		"moving": false, "running": false, "dying": false,
+		"moving": false, "running": false, "dying": false, "sliding": false,
 	}
+
+
+## A arena atual tem chão ensaboado (o personagem escorrega).
+func is_slippery() -> bool:
+	return bool(arena.get("slippery", false))
 
 
 func _update_player(input: Dictionary) -> void:
@@ -266,7 +271,21 @@ func _update_player(input: Dictionary) -> void:
 	player.moving = dir != 0
 	player.running = dir != 0 and input.get("run", false)
 	var target := dir * float(pr.run_speed if player.running else pr.speed)
-	player.vx = move_toward(player.vx, target, float(pr.accel) * DT)
+	var accel := float(pr.accel)
+	player.sliding = false
+	if player.on_ground and is_slippery():
+		# Chão ensaboado: ganha velocidade devagar, freia devagar e demora para virar.
+		var sl: Dictionary = rules.get("slippery", {})
+		var speeding_up: bool = dir != 0 and absf(target) > absf(player.vx) \
+			and (player.vx == 0.0 or signf(player.vx) == dir)
+		if speeding_up:
+			accel = float(sl.get("accel", 12.0))
+		elif dir != 0 and signf(player.vx) == -dir:
+			accel = float(sl.get("turn", 9.0))
+		else:
+			accel = float(sl.get("friction", 3.5))
+		player.sliding = not speeding_up and absf(player.vx) > 0.8
+	player.vx = move_toward(player.vx, target, accel * DT)
 
 	if player.on_ground:
 		player.coyote = float(pr.coyote_time)
@@ -835,6 +854,12 @@ func curtain_name() -> String:
 	if pending_arena >= 0:
 		return String(arenas[pending_arena].name)
 	return String(arena.name)
+
+
+## Aviso curto da arena que a cortina anuncia (ex.: chão ensaboado), ou "".
+func curtain_tip() -> String:
+	var a: Dictionary = arenas[pending_arena] if pending_arena >= 0 else arena
+	return String(a.get("tip", ""))
 
 
 # ---------------------------------------------------------------- veneno
