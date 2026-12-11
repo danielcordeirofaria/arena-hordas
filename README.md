@@ -72,6 +72,11 @@ toques geram a mesma partida, base para replay, antitrapaça e online no futuro.
 - **Testes:** `godot --headless --script res://tests/sim_test.gd`
 - **Web:** `godot --headless --export-release "Web" build/web/index.html` e sirva `build/web` por HTTP.
   O workflow `.github/workflows/web.yml` faz isso e publica no GitHub Pages a cada push.
+- **Android (APK de teste):** o workflow `.github/workflows/android.yml` exporta o preset "Android" a cada push
+  (o APK fica nos artefatos da execução) e, na `main`, publica em
+  <https://github.com/danielcordeirofaria/arena-hordas/releases/download/apk-teste/arena-hordas-teste.apk>.
+  Abra o link no celular, baixe e instale (o Android pede para permitir instalar apps do navegador).
+  A assinatura usa a chave de teste `tools/android/debug.keystore`; para a Google Play será outra chave.
 
 ## Fora deste protótipo
 
