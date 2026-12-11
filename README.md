@@ -38,6 +38,7 @@ Antes de cada partida você escolhe o personagem: **Zeca** (boné azul), **Theo*
 - Pragas não se atravessam: ao encostar em outra (de pé ou virada), viram para o outro lado.
 - O botão de alto-falante no canto de cima (ou a tecla M) liga e desliga o som.
 - Ao perder a última vida, dá para assistir a um anúncio (simulado no protótipo) e voltar com 1 vida, uma vez por partida.
+- **Ranking online** (versão web): a taça no canto de cima à direita, na escolha de personagem e no fim de jogo (ou a tecla R), abre o ranking de Hoje, Semana, Mês e Ano, com o nome de quem jogou. Para aparecer, a pessoa entra com e-mail e senha, Google ou Facebook. Toda partida terminada é enviada, e fica a melhor de cada período. Fica no Firebase; para ligar, siga [`firebase/COMO-CONFIGURAR.md`](firebase/COMO-CONFIGURAR.md).
 
 ## Visual
 
@@ -59,6 +60,8 @@ scripts/view/renderer.gd    desenho em pixel art numa tela de 192 px de altura, 
 scripts/game.gd             cena principal: toque/teclado, recorde, desenho
 scripts/tutorial.gd         dicas da primeira partida (quando aparecem e o passo salvo)
 tests/sim_test.gd           testes da simulação sem gráficos
+web/                        ranking online e login (HTML por cima do jogo), copiado para o site no deploy
+firebase/                   regras e índices do Firestore, testes das regras e guia de configuração
 art/                        pixel art 16 bits (gerada por tools/gen_pixel_art.py, CC0)
 audio/                      efeitos e música (gerados por tools/gen_audio.py, CC0; ver CREDITOS.md)
 ```
@@ -75,5 +78,5 @@ toques geram a mesma partida, base para replay, antitrapaça e online no futuro.
 
 ## Fora deste protótipo
 
-Chefe (Rato-rei), Voador (Mosquito), Faísca, moedas para skins, online,
-rankings e anúncios de verdade.
+Chefe (Rato-rei), Voador (Mosquito), Faísca, moedas para skins, multijogador
+e anúncios de verdade.

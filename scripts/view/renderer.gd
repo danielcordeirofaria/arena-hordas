@@ -795,6 +795,9 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 		text(Vector2(bx.position.x, bx.position.y + 32), "Horda %d em %s" % [sim.horde, short_time(sim.elapsed_seconds())], text_col, 1, bx.size.x)
 		if view.new_record:
 			text(Vector2(bx.position.x, bx.position.y + 46), "Novo recorde!", Color(1, 0.85, 0.3), 1, bx.size.x)
+		var rs: String = view.get("rank_status", "")
+		if rs != "":
+			text(Vector2(bx.position.x, bx.position.y + 58), rs, text_col.darkened(0.2), 1, bx.size.x)
 		if view.can_restart:
 			text(Vector2(bx.position.x, bx.position.y + 72), "Toque para jogar de novo", text_col, 1, bx.size.x)
 
@@ -802,6 +805,10 @@ func _draw_hud(sim: GameSim, view: Dictionary) -> void:
 	var mr: Rect2 = view.mute_rect
 	frame(mr, light, ol)
 	sprite("som", 1 if view.muted else 0, 10, 8, mr.get_center() + Vector2(0, 4))
+	var rr: Rect2 = view.get("rank_rect", Rect2())
+	if rr.has_area():
+		frame(rr, light, ol)
+		_draw_trophy(rr.get_center().floor())
 
 	# Botões de toque.
 	for b in view.buttons:
@@ -907,6 +914,25 @@ func _draw_progress(sim: GameSim, r: Rect2) -> void:
 			col = Color(1, 0.95, 0.6)
 		rect(bar.position.x, bar.position.y, fill, bar.size.y, col)
 		rect(bar.position.x, bar.position.y, fill, 2, col.lightened(0.35))
+
+
+## Taça do botão de ranking (10x9 px), centrada em `p`.
+func _draw_trophy(p: Vector2) -> void:
+	var gold := Color.html("#e8b923")
+	var shine := Color.html("#fff1a8")
+	var dark := Color.html("#a8740f")
+	rect(p.x - 4, p.y - 4, 8, 1, dark)
+	rect(p.x - 4, p.y - 3, 8, 3, gold)
+	rect(p.x - 3, p.y, 6, 1, gold)
+	rect(p.x - 2, p.y + 1, 4, 1, dark)
+	rect(p.x - 1, p.y + 2, 2, 1, gold)
+	rect(p.x - 3, p.y + 3, 6, 1, dark)
+	rect(p.x - 3, p.y - 3, 1, 2, shine)
+	# Alças.
+	rect(p.x - 6, p.y - 3, 2, 1, gold)
+	rect(p.x - 6, p.y - 2, 1, 1, gold)
+	rect(p.x + 4, p.y - 3, 2, 1, gold)
+	rect(p.x + 5, p.y - 2, 1, 1, gold)
 
 
 ## Tela de escolher o personagem: um cartão por personagem, com nome.

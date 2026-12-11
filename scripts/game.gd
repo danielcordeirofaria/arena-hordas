@@ -48,6 +48,10 @@ var prev_jump := false
 ## Dicas da primeira vez que a pessoa joga (passo guardado nos ajustes).
 var tutorial := Tutorial.new(0)
 var input_tick := 0
+## Ranking online (só na versão web): a tela e o login ficam em web/ranking.js.
+var web_ranking := OS.has_feature("web")
+var rank_status := ""
+var rank_poll := 0
 ## Por direção: se está segurada, quando foi solta pela última vez e se está correndo.
 var dirs := {
 	"left": {"held": false, "released": -1000, "run": false},
@@ -205,6 +209,7 @@ func _physics_process(delta: float) -> void:
 				touches.clear()
 		if final_over:
 			over_time += delta
+			_poll_rank_status()
 	elif tutorial.active():
 		# Dica do tutorial na tela: o jogo fica parado até a pessoa tocar.
 		tutorial.tick(delta)
@@ -294,8 +299,16 @@ func _view() -> Dictionary:
 		"watch_rect": Rect2(mid + Vector2(-96, 22), Vector2(100, 16)),
 		"skip_rect": Rect2(mid + Vector2(14, 22), Vector2(82, 16)),
 		"hero_rects": _hero_rects(), "hero_index": hero_index,
+		"rank_rect": _rank_rect(), "rank_status": rank_status,
 		"tutorial": tutorial,
 	}
+
+
+## Botão do ranking, no canto de cima à direita, na escolha de personagem e no fim de jogo.
+func _rank_rect() -> Rect2:
+	if not web_ranking or not (choosing or final_over):
+		return Rect2()
+	return Rect2(get_viewport_rect().size.x - 19, 3, 16, 14)
 
 
 ## Cartões da tela de escolha, lado a lado no meio da tela.
@@ -329,6 +342,10 @@ func _input(event: InputEvent) -> void:
 			if Rect2(0, 0, 24, 22).has_point(event.position):
 				_toggle_mute()
 				return
+			var rr := _rank_rect()
+			if rr.has_area() and rr.grow(5).has_point(event.position):
+				_open_ranking()
+				return
 			if choosing:
 				var rects := _hero_rects()
 				for i in range(rects.size()):
@@ -357,6 +374,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_M:
 			_toggle_mute()
+		elif event.physical_keycode == KEY_R and _rank_rect().has_area():
+			_open_ranking()
 		elif choosing:
 			var n: int = renderer.theme.heroes.size()
 			match event.physical_keycode:
@@ -390,6 +409,35 @@ func _notification(what: int) -> void:
 		touches.clear()
 
 
+# ---------------------------------------------------------------- ranking online
+
+func _open_ranking() -> void:
+	touches.clear()
+	JavaScriptBridge.eval("window.arenaRanking && window.arenaRanking.open()", true)
+
+
+## Manda toda partida terminada: o ranking guarda a melhor de cada dia, semana, mês e ano.
+func _submit_ranking() -> void:
+	if not web_ranking or sim.horde < 1:
+		return
+	rank_status = ""
+	JavaScriptBridge.eval("window.arenaRanking && window.arenaRanking.submit(%d, %.2f, %s)" % [
+		sim.horde, sim.elapsed_seconds(), JSON.stringify(renderer.hero)], true)
+	_poll_rank_status()
+
+
+## Frase do ranking para o fim de jogo ("Ranking atualizado!", "Entre no ranking...").
+func _poll_rank_status() -> void:
+	if not web_ranking:
+		return
+	rank_poll -= 1
+	if rank_poll > 0:
+		return
+	rank_poll = 20
+	var s = JavaScriptBridge.eval("window.arenaRanking ? window.arenaRanking.statusText : ''", true)
+	rank_status = String(s) if s != null else ""
+
+
 # ---------------------------------------------------------------- recorde
 
 func _load_record() -> void:
@@ -401,6 +449,7 @@ func _load_record() -> void:
 
 ## Recorde: horda mais alta; no empate, o menor tempo.
 func _on_game_over() -> void:
+	_submit_ranking()
 	var t := sim.elapsed_seconds()
 	var better: bool = sim.horde > int(record.horde) \
 		or (sim.horde == int(record.horde) and t < float(record.time))
