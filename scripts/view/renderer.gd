@@ -128,9 +128,6 @@ func draw(canvas: CanvasItem, sim: GameSim, view: Dictionary, static_tex: Textur
 	var shake := Vector2.ZERO
 	if sim.shake > 0.0:
 		shake = Vector2(roundf(sin(sim.tick * 1.7) * 2.0), roundf(cos(sim.tick * 2.3) * 2.0))
-	elif float(view.get("hit_shake", 0.0)) > 0.0:
-		# Tremida leve ao virar ou chutar uma praga: 1 pixel.
-		shake = Vector2(signf(sin(sim.tick * 2.9)), signf(cos(sim.tick * 3.7)))
 	origin += shake
 	var aw := sim.width * T
 	var ah := sim.height * T

@@ -12,8 +12,6 @@ const EVENT_SOUNDS := {
 	"hurt": "hurt", "poison": "poison", "poison_reward": "life", "bonus": "life",
 	"bumbo": "bumbo", "bumbo_ready": "life", "horde_start": "horde", "game_over": "game_over", "continue": "continue",
 }
-## Tremida leve da tela ao acertar uma praga (segundos). Só visual.
-const HIT_SHAKE := {"flip": 0.1, "kick": 0.14}
 ## Vibração do celular ao acertar uma praga (milissegundos): curta ao virar, mais forte ao chutar.
 const HIT_VIBRATE := {"flip": 25, "kick": 55}
 ## No combo, cada praga a mais deixa o som do chute este tanto mais agudo (até COMBO_PITCH_MAX).
@@ -47,7 +45,6 @@ var muted := false
 var choosing := true
 var hero_index := 0
 var prev_jump := false
-var hit_shake := 0.0
 ## Dicas da primeira vez que a pessoa joga (passo guardado nos ajustes).
 var tutorial := Tutorial.new(0)
 var input_tick := 0
@@ -169,8 +166,6 @@ func _play_events() -> void:
 		if key != "":
 			var pitch := combo_pitch(int(e.get("combo", 1))) if e.type == "kick" else 1.0
 			play_sound(key, pitch)
-		if HIT_SHAKE.has(e.type):
-			hit_shake = maxf(hit_shake, float(HIT_SHAKE[e.type]))
 		if HIT_VIBRATE.has(e.type):
 			# Android e navegador do Android; o iPhone não deixa a página vibrar.
 			Input.vibrate_handheld(int(HIT_VIBRATE[e.type]), 1.0 if e.type == "kick" else 0.5)
@@ -188,11 +183,9 @@ func start_game() -> void:
 	final_over = false
 	touches.clear()
 	prev_jump = false
-	hit_shake = 0.0
 
 
 func _physics_process(delta: float) -> void:
-	hit_shake = maxf(0.0, hit_shake - delta)
 	if choosing:
 		_refresh_static()
 		queue_redraw()
@@ -301,7 +294,7 @@ func _view() -> Dictionary:
 		"watch_rect": Rect2(mid + Vector2(-96, 22), Vector2(100, 16)),
 		"skip_rect": Rect2(mid + Vector2(14, 22), Vector2(82, 16)),
 		"hero_rects": _hero_rects(), "hero_index": hero_index,
-		"tutorial": tutorial, "hit_shake": hit_shake,
+		"tutorial": tutorial,
 	}
 
 
